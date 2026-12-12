@@ -96,9 +96,10 @@ def normalizar_navio(nome: str) -> str:
     return re.sub(r"\s+", " ", sem_parenteses).strip().upper()
 
 
-# Formatos já vistos na coluna ETA dessa página (varia se vem com hora ou
+# Formatos já vistos na coluna ETA dessa página (varia se vem com hora,
+# com segundos — visto em 2026-12-12, deixava o RAP em branco — ou
 # só a data) — tenta cada um até um bater.
-_ETA_FORMATOS = ("%d/%m/%Y %H:%M", "%d/%m/%Y")
+_ETA_FORMATOS = ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%Y")
 
 
 def _parse_eta(bruto: str) -> Optional[datetime]:
