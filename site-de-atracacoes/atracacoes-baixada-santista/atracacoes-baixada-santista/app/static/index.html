@@ -39,6 +39,39 @@
     margin-top: 6px;
     font-size: 12px;
   }
+  /* Status de sincronização: um cartãozinho por terminal */
+  .sync-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .fonte {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 12.5px;
+    min-width: 220px;
+  }
+  .fonte.erro { border-color: #fecaca; background: #fef2f2; }
+  .fonte-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: #16a34a;
+    margin-top: 4px;
+    flex: none;
+    box-shadow: 0 0 0 3px #dcfce7;
+  }
+  .fonte.atrasada .fonte-dot { background: #d97706; box-shadow: 0 0 0 3px #fef3c7; }
+  .fonte.erro .fonte-dot { background: #dc2626; box-shadow: 0 0 0 3px #fee2e2; }
+  .fonte-nome { font-weight: 600; color: var(--text); }
+  .fonte-info { color: var(--muted); margin-top: 1px; }
+  .fonte.erro .fonte-info { color: #b91c1c; }
   .toolbar {
     max-width: 1920px;
     margin: 16px auto 0;
@@ -156,17 +189,134 @@
   .upload-status {
     font-size: 13px;
     color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .upload-status.ok { color: #15803d; }
+  .upload-status.falha { color: #b91c1c; }
+
+  /* ---------- Dinamismo (animações leves, sem biblioteca) ---------- */
+  @keyframes entrada { from { opacity: 0; transform: translateY(10px); } }
+  @keyframes aviso { from { opacity: 0; transform: translateY(12px) scale(0.96); } }
+  @keyframes girar { to { transform: rotate(360deg); } }
+  @keyframes pulsar { 50% { opacity: 0.45; } }
+
+  button, a, select, input {
+    transition: color 160ms, background-color 160ms, border-color 160ms,
+      box-shadow 160ms, transform 160ms, filter 160ms;
+  }
+  select, input[type="file"] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  /* afunda ao clicar */
+  button:not(:disabled):active { transform: scale(0.97); }
+  /* sobe e ganha sombra no mouse (só onde existe mouse) */
+  @media (hover: hover) {
+    button:not(:disabled):hover {
+      transform: translateY(-1px);
+      box-shadow: 0 3px 8px -3px rgba(15, 118, 110, 0.45);
+    }
+    button:not(.secondary):not(:disabled):hover { filter: brightness(1.12) saturate(1.05); }
+    button.secondary:not(:disabled):hover { background: rgba(15, 118, 110, 0.08); }
+  }
+  button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  /* campo em uso: halo na cor do site */
+  input[type="text"]:focus, input[type="date"]:focus, select:focus {
+    outline: 2px solid rgba(15, 118, 110, 0.6);
+    outline-offset: 0;
+    box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.12);
+  }
+  /* botão ocupado: girinho antes do texto */
+  button[aria-busy="true"] { cursor: progress; }
+  button[aria-busy="true"]::before, .girinho {
+    content: "";
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.15em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 999px;
+    animation: girar 0.7s linear infinite;
+  }
+  button[aria-busy="true"]::before { margin-right: 0.5em; }
+
+  /* telas e listas entram suavemente */
+  .entrada { animation: entrada 0.35s ease-out backwards; }
+  .escalonar > * { animation: entrada 0.4s ease-out backwards; }
+  .escalonar > :nth-child(2) { animation-delay: 60ms; }
+  .escalonar > :nth-child(3) { animation-delay: 120ms; }
+  .escalonar > :nth-child(4) { animation-delay: 180ms; }
+  .escalonar > :nth-child(5) { animation-delay: 240ms; }
+  .escalonar > :nth-child(n + 6) { animation-delay: 300ms; }
+  /* linhas da tabela: só as primeiras animam, o resto aparece direto */
+  tbody.escalonar > :nth-child(n + 16) { animation: none; }
+
+  /* esqueleto enquanto a tabela carrega */
+  .esqueleto { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .esqueleto div {
+    height: 14px;
+    border-radius: 6px;
+    background: #e2e8f0;
+    animation: pulsar 1.2s ease-in-out infinite;
+  }
+  .esqueleto div:nth-child(3n + 2) { width: 92%; }
+  .esqueleto div:nth-child(3n) { width: 84%; }
+
+  /* avisos no pé da tela, somem sozinhos */
+  #avisos {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 16px;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 0 16px;
+    pointer-events: none;
+  }
+  .aviso {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 480px;
+    padding: 11px 20px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 500;
+    box-shadow: 0 10px 25px -8px rgba(15, 23, 42, 0.35);
+    animation: aviso 0.25s ease-out;
+    transition: opacity 300ms, transform 300ms;
+  }
+  .aviso.erro { background: #dc2626; }
+  .aviso.saindo { opacity: 0; transform: translateY(8px); }
+
+  /* acessibilidade: quem pediu menos movimento */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 </style>
 </head>
 <body>
-<header>
+<header class="entrada">
   <h1>Atracações - Porto de Santos</h1>
   <p>Consulta unificada de navios previstos/atracados nos terminais de Santos.</p>
-  <p id="sync-status-line" class="sync-status-line">Carregando última sincronização...</p>
+  <p id="sync-status-line" class="sync-status-line"><span class="girinho"></span> Carregando última sincronização...</p>
+  <div id="sync-status" class="sync-status" aria-live="polite"></div>
 </header>
 
-<div class="toolbar">
+<div class="toolbar entrada" style="animation-delay: 60ms">
   <input type="text" id="q" placeholder="Buscar por navio ou viagem...">
   <select id="terminal">
     <option value="">Todos os terminais</option>
@@ -196,20 +346,22 @@
   <button id="btn-exportar" class="secondary">Exportar Excel</button>
 </div>
 
-<div class="toolbar upload-row">
+<div class="toolbar upload-row entrada" style="animation-delay: 120ms">
   <span class="upload-label">Santos Brasil — Lista de Atracação (.xls):</span>
   <input type="file" id="upload-excel" accept=".xls,.xlsx,.html,.htm">
   <button id="btn-upload" class="secondary">Enviar arquivo</button>
-  <span id="upload-status" class="upload-status"></span>
+  <span id="upload-status" class="upload-status" aria-live="polite"></span>
   <span class="upload-label">(deadline e gate já atualizam sozinhos, via API — ver status acima)</span>
 </div>
 
-<main>
+<main class="entrada" style="animation-delay: 180ms">
   <div class="card">
     <div class="status-line" id="status-line">Carregando...</div>
     <div id="table-wrap"></div>
   </div>
 </main>
+
+<div id="avisos" aria-live="polite"></div>
 
 <script>
 const API_BASE = "";
@@ -229,7 +381,50 @@ const els = {
   uploadExcel: document.getElementById("upload-excel"),
   btnUpload: document.getElementById("btn-upload"),
   uploadStatus: document.getElementById("upload-status"),
+  syncStatus: document.getElementById("sync-status"),
+  avisos: document.getElementById("avisos"),
 };
+
+// Ordem dos cartões de status (o que não estiver aqui vai pro fim).
+const ORDEM_FONTES = ["btp", "dp_world", "santos_brasil", "santos_brasil_gate"];
+
+// Fontes automáticas sincronizam a cada 10–30 min; acima disso, cartão amarelo.
+const ATRASO_MINUTOS = 60;
+
+function escapar(texto) {
+  return String(texto ?? "").replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+
+// Aviso em pílula no pé da tela, some sozinho em 3,5 s (no máximo 3 de cada vez).
+function mostrarAviso(texto, erro = false) {
+  while (els.avisos.children.length >= 3) els.avisos.firstElementChild.remove();
+  const el = document.createElement("div");
+  el.className = `aviso${erro ? " erro" : ""}`;
+  el.setAttribute("role", "status");
+  el.innerHTML = `<span aria-hidden="true">${erro ? "⚠" : "✓"}</span>${escapar(texto)}`;
+  els.avisos.appendChild(el);
+  setTimeout(() => el.classList.add("saindo"), 3200);
+  setTimeout(() => el.remove(), 3500);
+}
+
+function ocupado(botao, sim, texto) {
+  botao.disabled = sim;
+  botao.setAttribute("aria-busy", sim ? "true" : "false");
+  if (texto) botao.textContent = texto;
+}
+
+function tempoRelativo(iso) {
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (isNaN(min)) return "";
+  if (min < 1) return "agora há pouco";
+  if (min < 60) return `há ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `há ${h} h`;
+  const d = Math.floor(h / 24);
+  return `há ${d} dia${d > 1 ? "s" : ""}`;
+}
 
 const TERMINAL_LABELS = {
   ecoporto: "Ecoporto Santos",
@@ -272,7 +467,7 @@ function renderRows(rows) {
   const dateFields = new Set(["eta", "etb", "etd", "ata", "atb", "atd", "deadline_carga", "previsao_abertura_gate", "abertura_gate"]);
 
   const thead = `<thead><tr>${cols.map(([, label]) => `<th>${label}</th>`).join("")}</tr></thead>`;
-  const tbody = `<tbody>${rows.map((row) => {
+  const tbody = `<tbody class="escalonar">${rows.map((row) => {
     const cells = cols.map(([key]) => {
       if (key === "terminal") {
         const label = TERMINAL_LABELS[row.terminal] || row.terminal;
@@ -286,7 +481,7 @@ function renderRows(rows) {
     return `<tr>${cells}</tr>`;
   }).join("")}</tbody>`;
 
-  els.tableWrap.innerHTML = `<table>${thead}${tbody}</table>`;
+  els.tableWrap.innerHTML = `<table class="entrada">${thead}${tbody}</table>`;
 }
 
 function paramsDoFiltro() {
@@ -302,8 +497,8 @@ function paramsDoFiltro() {
 }
 
 async function buscar() {
-  els.statusLine.textContent = "Carregando...";
-  els.tableWrap.innerHTML = "";
+  els.statusLine.innerHTML = '<span class="girinho"></span> Carregando...';
+  els.tableWrap.innerHTML = `<div class="esqueleto" aria-hidden="true">${"<div></div>".repeat(8)}</div>`;
 
   const params = paramsDoFiltro();
 
@@ -326,49 +521,64 @@ async function carregarStatusSync() {
     const statuses = await resp.json();
     if (!statuses.length) {
       els.syncStatusLine.textContent = "Nenhuma sincronização registrada ainda.";
+      els.syncStatus.innerHTML = "";
       return;
     }
-    const partes = statuses.map((s) => {
+    const posicao = (t) => { const i = ORDEM_FONTES.indexOf(t); return i < 0 ? 99 : i; };
+    statuses.sort((a, b) => posicao(a.terminal) - posicao(b.terminal));
+    els.syncStatusLine.textContent = "Última atualização por terminal:";
+    els.syncStatus.classList.remove("escalonar");
+    els.syncStatus.innerHTML = statuses.map((s) => {
       const label = TERMINAL_LABELS[s.terminal] || s.terminal;
-      const fonte = s.terminal === "santos_brasil" ? `${label} (upload manual)` : label;
+      const nome = s.terminal === "santos_brasil" ? `${label} (upload manual)` : label;
+      const minutos = (Date.now() - new Date(s.atualizado_em).getTime()) / 60000;
+      const automatica = s.terminal !== "santos_brasil";
+      const classe = s.erro ? "erro" : (automatica && minutos > ATRASO_MINUTOS ? "atrasada" : "");
       const info = s.erro
-        ? `⚠ falhou em ${formatDate(s.atualizado_em)} (mantendo ${s.registros} navio(s) da última sincronização boa)`
-        : `${formatDate(s.atualizado_em)} · ${s.registros} navio(s)`;
-      return `${fonte}: ${info}`;
-    });
-    els.syncStatusLine.textContent = `Última atualização — ${partes.join("  |  ")}`;
+        ? `Falhou em ${formatDate(s.atualizado_em)} · mantendo ${s.registros} navio(s) da última sincronização boa`
+        : `${formatDate(s.atualizado_em)} (${tempoRelativo(s.atualizado_em)}) · ${s.registros} navio(s)`;
+      return `<div class="fonte ${classe}" title="${escapar(s.erro || "")}">
+        <span class="fonte-dot" aria-hidden="true"></span>
+        <div><div class="fonte-nome">${escapar(nome)}</div><div class="fonte-info">${escapar(info)}</div></div>
+      </div>`;
+    }).join("");
+    void els.syncStatus.offsetWidth; // reinicia a animação a cada atualização
+    els.syncStatus.classList.add("escalonar");
   } catch (err) {
     els.syncStatusLine.textContent = "Não foi possível carregar o status de sincronização.";
   }
 }
 
 async function sincronizar() {
-  els.btnSync.disabled = true;
-  els.btnSync.textContent = "Sincronizando...";
+  ocupado(els.btnSync, true, "Sincronizando...");
   try {
     const resp = await fetch(`${API_BASE}/sync`, { method: "POST" });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     await resp.json();
     await buscar();
     await carregarStatusSync();
+    mostrarAviso("Sincronização concluída");
   } catch (err) {
     els.statusLine.textContent = "Erro ao sincronizar.";
+    mostrarAviso("Erro ao sincronizar", true);
   } finally {
-    els.btnSync.disabled = false;
-    els.btnSync.textContent = "Sincronizar agora";
+    ocupado(els.btnSync, false, "Sincronizar agora");
   }
 }
 
 async function enviarPlanilha() {
   const fileExcel = els.uploadExcel.files[0];
+  els.uploadStatus.className = "upload-status";
   if (!fileExcel) {
+    els.uploadStatus.className = "upload-status falha";
     els.uploadStatus.textContent = "Escolha a Lista de Atracação (.xls).";
     return;
   }
 
-  els.btnUpload.disabled = true;
-  els.btnUpload.textContent = "Enviando...";
-  els.uploadStatus.textContent = "";
+  ocupado(els.btnUpload, true, "Enviando...");
+  // O servidor pode estar "dormindo" e levar até ~1 min pra responder.
+  els.uploadStatus.innerHTML =
+    `<span class="girinho"></span> Enviando e processando <b>${escapar(fileExcel.name)}</b>… pode levar até 1 minuto.`;
 
   const formData = new FormData();
   formData.append("arquivo_excel", fileExcel);
@@ -378,17 +588,20 @@ async function enviarPlanilha() {
       method: "POST",
       body: formData,
     });
-    const data = await resp.json();
+    const data = await resp.json().catch(() => ({}));
     if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
-    els.uploadStatus.textContent = `${data.registros} navio(s) atualizado(s) (${data.com_gate} com gate).`;
+    els.uploadStatus.className = "upload-status ok";
+    els.uploadStatus.textContent = `✓ ${data.registros} navio(s) atualizado(s) (${data.com_gate} com gate).`;
     els.uploadExcel.value = "";
+    mostrarAviso(`Planilha enviada: ${data.registros} navio(s) da Santos Brasil`);
     await buscar();
     await carregarStatusSync();
   } catch (err) {
+    els.uploadStatus.className = "upload-status falha";
     els.uploadStatus.textContent = `Erro: ${err.message}`;
+    mostrarAviso("Erro ao enviar a planilha", true);
   } finally {
-    els.btnUpload.disabled = false;
-    els.btnUpload.textContent = "Enviar arquivo";
+    ocupado(els.btnUpload, false, "Enviar arquivo");
   }
 }
 
