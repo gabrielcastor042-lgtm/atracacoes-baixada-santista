@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Atracações - Porto de Santos</title>
+<style>
+  :root {
+    --bg: #0f3460;
+    --card: #ffffff;
+    --text: #1a2233;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --accent: #1559a5;
+    --accent-hover: #114a8a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: linear-gradient(180deg, #0a2447 0, #0f3460 480px, #17508c 100%) no-repeat var(--bg);
+    min-height: 100vh;
+    color: var(--text);
+  }
+  /* Cabeçalho: pôr do sol no porto, desenhado em SVG (sem imagem externa) */
+  header {
+    position: relative;
+    overflow: hidden;
+    background: #0a2447;
+  }
+  .cena { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #cena3d { opacity: 0; transition: opacity 0.8s; }
+  #cena3d.pronta { opacity: 1; }
+  /* Cor de cada terminal */
+  .t-santos_brasil, .t-santos_brasil_gate { --cor: #1d5fd0; }
+  .t-btp { --cor: #56682a; }
+  .t-dp_world { --cor: #8b1c1c; }
+  span.terminal-badge { background: var(--cor, #475569); color: #fff; }
+  .sync-status div.fonte { border-left: 5px solid var(--cor, #475569); }
+  .sync-status div.fonte-nome { color: var(--cor, var(--text)); }
+  #chuva-leve { position: absolute; inset: -20px; transform: skewX(-5deg); overflow: hidden; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.9s, visibility 0.9s; }
+  #chuva-leve.ativa { opacity: var(--forca, 1); visibility: visible; }
+  #chuva-leve i { position: absolute; inset: -256px 0 0; will-change: transform; }
+  #chuva-leve i + i { inset: -420px 0 0; }
+  #chuva-leve.ativa i { animation: chover 0.6s steps(13) infinite; --lado: 256px; }
+  #chuva-leve.ativa i + i { --lado: 420px; }
+  #chuva-leve.parada i { animation-play-state: paused; }
+  @keyframes chover { to { transform: translateY(var(--lado)); } }
+  .clima {
+    position: absolute; top: 12px; right: 56px; z-index: 2; min-height: 34px; max-width: calc(100% - 70px); padding: 6px 14px; display: flex; align-items: center; gap: 8px;
+    border-radius: 999px; color: #fff; background: rgba(8, 20, 42, 0.55); font-size: 13px;
+  }
+  .clima[hidden] { display: none; }
+  @media (prefers-reduced-motion: reduce) { #chuva-leve i { animation: none !important; } }
+  @media (max-width: 700px) { .clima { top: auto; bottom: 8px; right: 12px; z-index: 0; } header .topo { padding-bottom: 56px; } }
+  /* leve escurecido atrás do título e do rodapé do cabeçalho, pra leitura */
+  .topo::before {
+    content: ""; position: absolute; top: -120px; left: -260px; width: 1100px; height: 340px; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(5, 16, 38, 0.62), transparent);
+  }
+  .topo > * { position: relative; }
+  #cena-pausa {
+    position: absolute; top: 12px; right: 12px; z-index: 2; width: 34px; height: 34px; padding: 0;
+    font-size: 11px; border-radius: 999px; color: #fff; background: rgba(8, 20, 42, 0.55);
+  }
+  .topo {
+    position: relative;
+    min-height: 440px;
+    max-width: 1920px;
+    margin: 0 auto;
+    padding: 24px 20px 16px;
+    display: flex;
+    flex-direction: column;
+  }
+  .topo h1, .topo p { color: #fff; text-shadow: 0 1px 6px rgba(6, 20, 45, 0.75); }
+  .topo .sync-status-line { margin-top: auto; padding-top: 150px; }
+  @keyframes balancar { 50% { transform: translateY(2px); } }
+  @keyframes carregar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(16px); } }
+  @keyframes cintilar { 50% { opacity: 0.45; } }
+  @keyframes voar { from { transform: translate(-60px, 8px); } to { transform: translate(90px, -10px); } }
+  .navio { animation: balancar 6s ease-in-out infinite; }
+  .carga { animation: carregar 9s ease-in-out infinite; }
+  .reflexo { animation: cintilar 4s ease-in-out infinite; }
+  .gaivotas { animation: voar 24s ease-in-out infinite alternate; }
+  /* Painel branco com filtros e upload, sobre o fundo azul */
+  .painel {
+    max-width: 1880px;
+    margin: 16px auto 0;
+    padding: 14px 0;
+    background: var(--card);
+    border-radius: 12px;
+    box-shadow: 0 10px 30px -12px rgba(4, 16, 38, 0.6);
+  }
+  .painel .toolbar { margin-top: 0; padding: 0 16px; }
+  .painel .upload-row { margin-top: 12px; padding-top: 12px; }
+  @media (max-width: 1920px) { .painel { margin-left: 20px; margin-right: 20px; } }
+  @media (max-width: 600px) {
+    .topo .sync-status-line { padding-top: 130px; }
+    .filtro-periodo { flex-wrap: wrap; }
+    .painel .upload-label { white-space: normal; }
+    input[type="file"] { max-width: 100%; }
+  }
+  h1 {
+    font-size: 26px;
+    margin: 0 0 4px;
+  }
+  header p {
+    margin: 0;
+    font-size: 14px;
+  }
+  .sync-status-line {
+    margin-top: 6px;
+    font-size: 12px;
+  }
+  /* Status de sincronização: um cartãozinho por terminal */
+  .sync-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .fonte {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 12.5px;
+    min-width: 220px;
+  }
+  .fonte.erro { border-color: #fecaca; background: #fef2f2; }
+  .fonte-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: #16a34a;
+    margin-top: 4px;
+    flex: none;
+    box-shadow: 0 0 0 3px #dcfce7;
+  }
+  .fonte.atrasada .fonte-dot { background: #d97706; box-shadow: 0 0 0 3px #fef3c7; }
+  .fonte.erro .fonte-dot { background: #dc2626; box-shadow: 0 0 0 3px #fee2e2; }
+  .fonte-nome { font-weight: 600; color: var(--text); }
+  .fonte-info { color: var(--muted); margin-top: 1px; }
+  .fonte.erro .fonte-info { color: #b91c1c; }
+  .toolbar {
+    max-width: 1920px;
+    margin: 16px auto 0;
+    padding: 0 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  input[type="text"], input[type="date"], select {
+    padding: 9px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 14px;
+    background: var(--card);
+    color: var(--text);
+  }
+  input[type="text"] {
+    flex: 1 1 240px;
+    min-width: 180px;
+  }
+  .filtro-periodo {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .filtro-periodo span {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  button {
+    padding: 9px 16px;
+    border: none;
+    border-radius: 8px;
+    background: var(--accent);
+    color: white;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  button:hover { background: var(--accent-hover); }
+  button.secondary {
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+  }
+  button:disabled { opacity: 0.6; cursor: default; }
+  main {
+    max-width: 1920px;
+    margin: 16px auto 40px;
+    padding: 0 20px;
+  }
+  .card {
+    box-shadow: 0 10px 30px -12px rgba(4, 16, 38, 0.6);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .status-line {
+    padding: 10px 16px;
+    font-size: 13px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  #table-wrap {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    min-width: 1550px;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  thead th {
+    text-align: left;
+    padding: 7px 8px;
+    background: #f8fafc;
+    color: var(--muted);
+    font-weight: 600;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody td {
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: #f8fafc; }
+  .terminal-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: #e6f0fb;
+    color: var(--accent);
+  }
+  .empty, .loading, .error {
+    padding: 40px 16px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .error { color: #b91c1c; }
+  .upload-row {
+    margin-top: 4px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
+  }
+  .upload-label {
+    font-size: 13px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .upload-status {
+    font-size: 13px;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .upload-status.ok { color: #15803d; }
+  .upload-status.falha { color: #b91c1c; }
+
+  /* ---------- Dinamismo (animações leves, sem biblioteca) ---------- */
+  @keyframes entrada { from { opacity: 0; transform: translateY(10px); } }
+  @keyframes aviso { from { opacity: 0; transform: translateY(12px) scale(0.96); } }
+  @keyframes girar { to { transform: rotate(360deg); } }
+  @keyframes pulsar { 50% { opacity: 0.45; } }
+
+  button, a, select, input {
+    transition: color 160ms, background-color 160ms, border-color 160ms,
+      box-shadow 160ms, transform 160ms, filter 160ms;
+  }
+  select, input[type="file"] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  /* afunda ao clicar */
+  button:not(:disabled):active { transform: scale(0.97); }
+  /* sobe e ganha sombra no mouse (só onde existe mouse) */
+  @media (hover: hover) {
+    button:not(:disabled):hover {
+      transform: translateY(-1px);
+      box-shadow: 0 3px 8px -3px rgba(21, 89, 165, 0.45);
+    }
+    button:not(.secondary):not(:disabled):hover { filter: brightness(1.12) saturate(1.05); }
+    button.secondary:not(:disabled):hover { background: rgba(21, 89, 165, 0.08); }
+  }
+  button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  /* campo em uso: halo na cor do site */
+  input[type="text"]:focus, input[type="date"]:focus, select:focus {
+    outline: 2px solid rgba(21, 89, 165, 0.6);
+    outline-offset: 0;
+    box-shadow: 0 0 0 4px rgba(21, 89, 165, 0.12);
+  }
+  /* botão ocupado: girinho antes do texto */
+  button[aria-busy="true"] { cursor: progress; }
+  button[aria-busy="true"]::before, .girinho {
+    content: "";
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.15em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 999px;
+    animation: girar 0.7s linear infinite;
+  }
+  button[aria-busy="true"]::before { margin-right: 0.5em; }
+
+  /* telas e listas entram suavemente */
+  .entrada { animation: entrada 0.35s ease-out backwards; }
+  .escalonar > * { animation: entrada 0.4s ease-out backwards; }
+  .escalonar > :nth-child(2) { animation-delay: 60ms; }
+  .escalonar > :nth-child(3) { animation-delay: 120ms; }
+  .escalonar > :nth-child(4) { animation-delay: 180ms; }
+  .escalonar > :nth-child(5) { animation-delay: 240ms; }
+  .escalonar > :nth-child(n + 6) { animation-delay: 300ms; }
+  /* linhas da tabela: só as primeiras animam, o resto aparece direto */
+  tbody.escalonar > :nth-child(n + 16) { animation: none; }
+
+  /* esqueleto enquanto a tabela carrega */
+  .esqueleto { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .esqueleto div {
+    height: 14px;
+    border-radius: 6px;
+    background: #e2e8f0;
+    animation: pulsar 1.2s ease-in-out infinite;
+  }
+  .esqueleto div:nth-child(3n + 2) { width: 92%; }
+  .esqueleto div:nth-child(3n) { width: 84%; }
+
+  /* avisos no pé da tela, somem sozinhos */
+  #avisos {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 16px;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 0 16px;
+    pointer-events: none;
+  }
+  .aviso {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 480px;
+    padding: 11px 20px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 500;
+    box-shadow: 0 10px 25px -8px rgba(15, 23, 42, 0.35);
+    animation: aviso 0.25s ease-out;
+    transition: opacity 300ms, transform 300ms;
+  }
+  .aviso.erro { background: #dc2626; }
+  .aviso.saindo { opacity: 0; transform: translateY(8px); }
+
+  /* acessibilidade: quem pediu menos movimento */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+<header>
+<svg class="cena" viewBox="0 0 1920 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+<defs>
+<linearGradient id="ceu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b2a55"/><stop offset=".4" stop-color="#35487f"/><stop offset=".66" stop-color="#a8527a"/><stop offset=".86" stop-color="#f0834a"/><stop offset="1" stop-color="#ffc56b"/></linearGradient>
+<linearGradient id="mar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9604f"/><stop offset=".25" stop-color="#3d4a7c"/><stop offset="1" stop-color="#0a2447"/></linearGradient>
+<radialGradient id="halo"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".95"/><stop offset=".35" stop-color="#ffb757" stop-opacity=".5"/><stop offset="1" stop-color="#ff8a4a" stop-opacity="0"/></radialGradient>
+<g id="portainer" fill="none" stroke-linecap="round"><path d="M-22 0V-112M40 0V-112M-22-38H40M-22-38L40-112" stroke-width="6"/><path d="M-140-114H78" stroke-width="7"/><path d="M-22-114L4-168L40-114M4-168L-128-116M4-168L-72-116M4-168L74-116" stroke-width="3"/><path d="M44-114h26v-13h-26z" fill="currentColor" stroke="none"/></g>
+</defs>
+<rect width="1920" height="228" fill="url(#ceu)"/>
+<g fill="#ffd9b0" opacity=".28"><ellipse cx="620" cy="112" rx="190" ry="6"/><ellipse cx="760" cy="126" rx="130" ry="5"/><ellipse cx="1180" cy="58" rx="220" ry="7"/><ellipse cx="1330" cy="74" rx="140" ry="5"/><ellipse cx="1720" cy="100" rx="170" ry="6"/></g>
+<circle cx="780" cy="204" r="210" fill="url(#halo)"/><circle cx="780" cy="204" r="34" fill="#fff0bf"/>
+<path d="M0 228V170Q120 128 240 160T470 150T700 186T930 164T1180 140T1430 160T1680 126T1920 156V228z" fill="#5b3f73" opacity=".75"/>
+<path d="M0 228V196Q160 168 330 192T640 206T980 198T1300 184T1600 194T1920 180V228z" fill="#3b3265"/>
+<path d="M0 226v-27h26v27zM38 226v-22h17v22zM55 226v-55h27v55zM82 226v-31h32v31zM114 226v-45h18v45zM144 226v-33h18v33zM162 226v-45h33v45zM195 226v-25h34v25zM231 226v-21h34v21zM277 226v-32h17v32zM294 226v-26h33v26zM332 226v-27h29v27zM361 226v-37h34v37zM397 226v-55h19v55zM418 226v-24h27v24zM445 226v-21h34v21zM481 226v-52h31v52zM524 226v-47h26v47zM562 226v-37h27v37zM591 226v-33h21v33zM612 226v-37h34v37zM658 226v-46h26v46zM689 226v-25h18v25zM719 226v-39h21v39zM742 226v-44h31v44zM773 226v-53h18v53zM796 226v-40h26v40zM834 226v-47h34v47zM868 226v-35h18v35zM898 226v-21h18v21zM921 226v-46h34v46zM960 226v-40h28v40zM988 226v-40h30v40zM1020 226v-49h19v49zM1039 226v-36h22v36zM1063 226v-43h23v43zM1098 226v-23h31v23zM1131 226v-43h30v43zM1166 226v-45h20v45zM1191 226v-40h29v40zM1232 226v-27h23v27zM1255 226v-27h21v27zM1278 226v-18h23v18zM1313 226v-29h34v29zM1352 226v-18h25v18zM1379 226v-52h29v52zM1413 226v-38h34v38zM1449 226v-57h32v57zM1481 226v-53h30v53zM1523 226v-43h28v43zM1563 226v-48h19v48zM1594 226v-30h17v30zM1611 226v-46h22v46zM1635 226v-39h19v39zM1654 226v-18h19v18zM1675 226v-24h33v24zM1713 226v-22h16v22zM1731 226v-27h28v27zM1764 226v-56h27v56zM1796 226v-25h31v25zM1827 226v-47h31v47zM1870 226v-37h31v37zM1901 226v-24h20v24z" fill="#241f4a"/><g fill="#ffd27a" opacity=".8"><rect x="1521" y="198" width="2" height="2"/><rect x="985" y="216" width="2" height="2"/><rect x="1422" y="195" width="2" height="2"/><rect x="1062" y="190" width="2" height="2"/><rect x="425" y="220" width="2" height="2"/><rect x="1086" y="201" width="2" height="2"/><rect x="305" y="212" width="2" height="2"/><rect x="1117" y="219" width="2" height="2"/><rect x="60" y="214" width="2" height="2"/><rect x="1086" y="199" width="2" height="2"/><rect x="1321" y="217" width="2" height="2"/><rect x="191" y="212" width="2" height="2"/><rect x="1736" y="198" width="2" height="2"/><rect x="1066" y="201" width="2" height="2"/><rect x="1865" y="195" width="2" height="2"/><rect x="733" y="214" width="2" height="2"/><rect x="461" y="207" width="2" height="2"/><rect x="1114" y="214" width="2" height="2"/><rect x="1034" y="200" width="2" height="2"/><rect x="1308" y="197" width="2" height="2"/><rect x="1260" y="215" width="2" height="2"/><rect x="1619" y="214" width="2" height="2"/><rect x="1751" y="196" width="2" height="2"/><rect x="1655" y="197" width="2" height="2"/><rect x="1680" y="202" width="2" height="2"/><rect x="1520" y="215" width="2" height="2"/><rect x="469" y="196" width="2" height="2"/><rect x="1065" y="205" width="2" height="2"/><rect x="733" y="213" width="2" height="2"/><rect x="64" y="190" width="2" height="2"/><rect x="1623" y="198" width="2" height="2"/><rect x="972" y="198" width="2" height="2"/><rect x="401" y="212" width="2" height="2"/><rect x="1244" y="220" width="2" height="2"/><rect x="710" y="204" width="2" height="2"/><rect x="1660" y="219" width="2" height="2"/><rect x="1485" y="201" width="2" height="2"/><rect x="751" y="192" width="2" height="2"/><rect x="456" y="193" width="2" height="2"/><rect x="469" y="205" width="2" height="2"/><rect x="407" y="200" width="2" height="2"/><rect x="423" y="205" width="2" height="2"/><rect x="1283" y="218" width="2" height="2"/><rect x="1254" y="216" width="2" height="2"/><rect x="8" y="205" width="2" height="2"/><rect x="1867" y="210" width="2" height="2"/><rect x="709" y="215" width="2" height="2"/><rect x="1322" y="192" width="2" height="2"/><rect x="1714" y="211" width="2" height="2"/><rect x="250" y="219" width="2" height="2"/><rect x="800" y="215" width="2" height="2"/><rect x="1462" y="214" width="2" height="2"/><rect x="413" y="205" width="2" height="2"/><rect x="1825" y="195" width="2" height="2"/><rect x="893" y="215" width="2" height="2"/><rect x="1307" y="200" width="2" height="2"/><rect x="182" y="215" width="2" height="2"/><rect x="1483" y="202" width="2" height="2"/><rect x="953" y="202" width="2" height="2"/><rect x="1527" y="220" width="2" height="2"/><rect x="178" y="213" width="2" height="2"/><rect x="330" y="195" width="2" height="2"/><rect x="265" y="190" width="2" height="2"/><rect x="314" y="208" width="2" height="2"/><rect x="1858" y="204" width="2" height="2"/><rect x="1656" y="210" width="2" height="2"/><rect x="304" y="209" width="2" height="2"/><rect x="1697" y="209" width="2" height="2"/><rect x="976" y="211" width="2" height="2"/><rect x="722" y="194" width="2" height="2"/><rect x="1128" y="207" width="2" height="2"/><rect x="273" y="190" width="2" height="2"/><rect x="34" y="215" width="2" height="2"/><rect x="1492" y="210" width="2" height="2"/><rect x="215" y="206" width="2" height="2"/><rect x="1539" y="219" width="2" height="2"/><rect x="290" y="203" width="2" height="2"/><rect x="1790" y="196" width="2" height="2"/><rect x="1696" y="217" width="2" height="2"/><rect x="437" y="190" width="2" height="2"/><rect x="520" y="196" width="2" height="2"/><rect x="604" y="206" width="2" height="2"/><rect x="497" y="214" width="2" height="2"/><rect x="1206" y="200" width="2" height="2"/><rect x="536" y="207" width="2" height="2"/><rect x="863" y="216" width="2" height="2"/><rect x="273" y="191" width="2" height="2"/><rect x="1868" y="213" width="2" height="2"/><rect x="729" y="218" width="2" height="2"/><rect x="943" y="211" width="2" height="2"/><rect x="1199" y="216" width="2" height="2"/><rect x="1856" y="206" width="2" height="2"/><rect x="866" y="216" width="2" height="2"/><rect x="1884" y="218" width="2" height="2"/><rect x="1032" y="194" width="2" height="2"/><rect x="1094" y="194" width="2" height="2"/><rect x="1077" y="206" width="2" height="2"/><rect x="43" y="217" width="2" height="2"/><rect x="906" y="214" width="2" height="2"/><rect x="380" y="209" width="2" height="2"/><rect x="13" y="214" width="2" height="2"/><rect x="1641" y="194" width="2" height="2"/><rect x="357" y="194" width="2" height="2"/><rect x="974" y="209" width="2" height="2"/><rect x="1490" y="193" width="2" height="2"/><rect x="1144" y="191" width="2" height="2"/><rect x="672" y="211" width="2" height="2"/><rect x="1066" y="206" width="2" height="2"/><rect x="1142" y="205" width="2" height="2"/><rect x="1611" y="214" width="2" height="2"/></g>
+<rect y="226" width="1920" height="114" fill="url(#mar)"/>
+<g class="reflexo" fill="#ffd58a" opacity=".75"><rect x="705" y="234" width="150" height="2.5" rx="1"/><rect x="725" y="242" width="110" height="2.5" rx="1"/><rect x="715" y="250" width="130" height="2.5" rx="1"/><rect x="740" y="259" width="80" height="2.5" rx="1"/><rect x="730" y="268" width="100" height="2.5" rx="1"/><rect x="750" y="278" width="60" height="2.5" rx="1"/><rect x="743" y="289" width="74" height="2.5" rx="1"/><rect x="758" y="301" width="44" height="2.5" rx="1"/><rect x="755" y="314" width="50" height="2.5" rx="1"/></g><g class="ondas" fill="#fff" opacity=".16"><rect x="217" y="307" width="23" height="1.5" rx="1"/><rect x="508" y="260" width="37" height="1.5" rx="1"/><rect x="86" y="334" width="26" height="1.5" rx="1"/><rect x="1039" y="293" width="55" height="1.5" rx="1"/><rect x="57" y="333" width="24" height="1.5" rx="1"/><rect x="907" y="277" width="59" height="1.5" rx="1"/><rect x="1035" y="313" width="52" height="1.5" rx="1"/><rect x="408" y="324" width="37" height="1.5" rx="1"/><rect x="926" y="301" width="54" height="1.5" rx="1"/><rect x="1653" y="297" width="52" height="1.5" rx="1"/><rect x="507" y="325" width="53" height="1.5" rx="1"/><rect x="1795" y="269" width="55" height="1.5" rx="1"/><rect x="1828" y="261" width="48" height="1.5" rx="1"/><rect x="280" y="289" width="27" height="1.5" rx="1"/><rect x="803" y="292" width="40" height="1.5" rx="1"/><rect x="148" y="321" width="35" height="1.5" rx="1"/><rect x="877" y="245" width="33" height="1.5" rx="1"/><rect x="1371" y="274" width="70" height="1.5" rx="1"/><rect x="250" y="335" width="29" height="1.5" rx="1"/><rect x="1466" y="318" width="62" height="1.5" rx="1"/><rect x="749" y="254" width="36" height="1.5" rx="1"/><rect x="1808" y="253" width="49" height="1.5" rx="1"/><rect x="449" y="331" width="26" height="1.5" rx="1"/><rect x="815" y="298" width="30" height="1.5" rx="1"/><rect x="1367" y="264" width="30" height="1.5" rx="1"/><rect x="1446" y="291" width="52" height="1.5" rx="1"/><rect x="827" y="279" width="46" height="1.5" rx="1"/><rect x="400" y="281" width="40" height="1.5" rx="1"/><rect x="188" y="328" width="43" height="1.5" rx="1"/><rect x="39" y="279" width="55" height="1.5" rx="1"/><rect x="939" y="292" width="65" height="1.5" rx="1"/><rect x="37" y="285" width="41" height="1.5" rx="1"/><rect x="1059" y="315" width="38" height="1.5" rx="1"/><rect x="1049" y="244" width="27" height="1.5" rx="1"/><rect x="1614" y="265" width="26" height="1.5" rx="1"/><rect x="172" y="269" width="37" height="1.5" rx="1"/><rect x="81" y="335" width="31" height="1.5" rx="1"/><rect x="553" y="332" width="28" height="1.5" rx="1"/><rect x="1678" y="290" width="63" height="1.5" rx="1"/><rect x="1677" y="269" width="45" height="1.5" rx="1"/><rect x="305" y="304" width="52" height="1.5" rx="1"/><rect x="1168" y="299" width="64" height="1.5" rx="1"/><rect x="669" y="247" width="37" height="1.5" rx="1"/><rect x="117" y="324" width="31" height="1.5" rx="1"/><rect x="871" y="245" width="37" height="1.5" rx="1"/><rect x="34" y="317" width="25" height="1.5" rx="1"/><rect x="1641" y="269" width="25" height="1.5" rx="1"/><rect x="1245" y="264" width="24" height="1.5" rx="1"/><rect x="541" y="251" width="49" height="1.5" rx="1"/><rect x="23" y="279" width="55" height="1.5" rx="1"/><rect x="855" y="270" width="59" height="1.5" rx="1"/><rect x="264" y="241" width="53" height="1.5" rx="1"/><rect x="1453" y="266" width="27" height="1.5" rx="1"/><rect x="330" y="269" width="23" height="1.5" rx="1"/><rect x="370" y="261" width="39" height="1.5" rx="1"/><rect x="1287" y="275" width="53" height="1.5" rx="1"/><rect x="1555" y="262" width="38" height="1.5" rx="1"/><rect x="912" y="300" width="63" height="1.5" rx="1"/><rect x="364" y="270" width="42" height="1.5" rx="1"/><rect x="1645" y="238" width="36" height="1.5" rx="1"/><rect x="75" y="237" width="21" height="1.5" rx="1"/><rect x="1501" y="300" width="55" height="1.5" rx="1"/><rect x="388" y="301" width="50" height="1.5" rx="1"/><rect x="503" y="293" width="26" height="1.5" rx="1"/><rect x="1348" y="319" width="47" height="1.5" rx="1"/><rect x="1344" y="299" width="54" height="1.5" rx="1"/><rect x="1709" y="286" width="52" height="1.5" rx="1"/><rect x="630" y="324" width="33" height="1.5" rx="1"/><rect x="470" y="279" width="32" height="1.5" rx="1"/><rect x="1704" y="326" width="66" height="1.5" rx="1"/></g>
+<g stroke="#151a3a" color="#151a3a"><use href="#portainer" transform="translate(1120 226) scale(.92)"/><use href="#portainer" transform="translate(1330 226) scale(.92)"/></g>
+<g class="navio"><rect x="948" y="196" width="26" height="11" fill="#e08a1e"/><rect x="948" y="184" width="26" height="11" fill="#17497f"/><rect x="975" y="196" width="26" height="11" fill="#d9d4c7"/><rect x="975" y="184" width="26" height="11" fill="#c2412d"/><rect x="975" y="172" width="26" height="11" fill="#e08a1e"/><rect x="975" y="160" width="26" height="11" fill="#c2412d"/><rect x="1002" y="196" width="26" height="11" fill="#1f5fa8"/><rect x="1002" y="184" width="26" height="11" fill="#8f2d2d"/><rect x="1002" y="172" width="26" height="11" fill="#17497f"/><rect x="1002" y="160" width="26" height="11" fill="#e08a1e"/><rect x="1002" y="148" width="26" height="11" fill="#c2412d"/><rect x="1029" y="196" width="26" height="11" fill="#1f5fa8"/><rect x="1029" y="184" width="26" height="11" fill="#17497f"/><rect x="1029" y="172" width="26" height="11" fill="#8f2d2d"/><rect x="1029" y="160" width="26" height="11" fill="#2b7a78"/><rect x="1029" y="148" width="26" height="11" fill="#8f2d2d"/><rect x="1056" y="196" width="26" height="11" fill="#c2412d"/><rect x="1056" y="184" width="26" height="11" fill="#d9622b"/><rect x="1056" y="172" width="26" height="11" fill="#e08a1e"/><rect x="1056" y="160" width="26" height="11" fill="#e08a1e"/><rect x="1056" y="148" width="26" height="11" fill="#8f2d2d"/><rect x="1056" y="136" width="26" height="11" fill="#d9622b"/><rect x="1083" y="196" width="26" height="11" fill="#c2412d"/><rect x="1083" y="184" width="26" height="11" fill="#8f2d2d"/><rect x="1083" y="172" width="26" height="11" fill="#d9d4c7"/><rect x="1083" y="160" width="26" height="11" fill="#d9d4c7"/><rect x="1083" y="148" width="26" height="11" fill="#d9d4c7"/><rect x="1083" y="136" width="26" height="11" fill="#2b7a78"/><rect x="1110" y="196" width="26" height="11" fill="#c2412d"/><rect x="1110" y="184" width="26" height="11" fill="#8f2d2d"/><rect x="1110" y="172" width="26" height="11" fill="#2b7a78"/><rect x="1110" y="160" width="26" height="11" fill="#d9d4c7"/><rect x="1110" y="148" width="26" height="11" fill="#e08a1e"/><rect x="1137" y="196" width="26" height="11" fill="#c2412d"/><rect x="1137" y="184" width="26" height="11" fill="#d9d4c7"/><rect x="1137" y="172" width="26" height="11" fill="#17497f"/><rect x="1137" y="160" width="26" height="11" fill="#1f5fa8"/><rect x="1137" y="148" width="26" height="11" fill="#d9622b"/><rect x="1137" y="136" width="26" height="11" fill="#8f2d2d"/><rect x="1164" y="196" width="26" height="11" fill="#2b7a78"/><rect x="1164" y="184" width="26" height="11" fill="#2b7a78"/><rect x="1164" y="172" width="26" height="11" fill="#c2412d"/><rect x="1164" y="160" width="26" height="11" fill="#1f5fa8"/><rect x="1164" y="148" width="26" height="11" fill="#8f2d2d"/><rect x="1164" y="136" width="26" height="11" fill="#1f5fa8"/><rect x="1191" y="196" width="26" height="11" fill="#e08a1e"/><rect x="1191" y="184" width="26" height="11" fill="#17497f"/><rect x="1191" y="172" width="26" height="11" fill="#c2412d"/><rect x="1191" y="160" width="26" height="11" fill="#17497f"/><rect x="1191" y="148" width="26" height="11" fill="#c2412d"/><rect x="1218" y="196" width="26" height="11" fill="#8f2d2d"/><rect x="1218" y="184" width="26" height="11" fill="#8f2d2d"/><rect x="1218" y="172" width="26" height="11" fill="#2b7a78"/><rect x="1218" y="160" width="26" height="11" fill="#1f5fa8"/><rect x="1218" y="148" width="26" height="11" fill="#e08a1e"/><rect x="1218" y="136" width="26" height="11" fill="#17497f"/><rect x="1245" y="196" width="26" height="11" fill="#d9d4c7"/><rect x="1245" y="184" width="26" height="11" fill="#d9622b"/><rect x="1245" y="172" width="26" height="11" fill="#e08a1e"/><rect x="1245" y="160" width="26" height="11" fill="#8f2d2d"/><rect x="1245" y="148" width="26" height="11" fill="#e08a1e"/><rect x="1245" y="136" width="26" height="11" fill="#c2412d"/><rect x="1272" y="196" width="26" height="11" fill="#17497f"/><rect x="1272" y="184" width="26" height="11" fill="#e08a1e"/><rect x="1272" y="172" width="26" height="11" fill="#c2412d"/><rect x="1272" y="160" width="26" height="11" fill="#2b7a78"/><rect x="1272" y="148" width="26" height="11" fill="#1f5fa8"/><rect x="1299" y="196" width="26" height="11" fill="#c2412d"/><rect x="1299" y="184" width="26" height="11" fill="#c2412d"/><rect x="1299" y="172" width="26" height="11" fill="#e08a1e"/><rect x="1299" y="160" width="26" height="11" fill="#d9d4c7"/><rect x="1299" y="148" width="26" height="11" fill="#1f5fa8"/><rect x="1326" y="196" width="26" height="11" fill="#17497f"/><rect x="1326" y="184" width="26" height="11" fill="#d9622b"/><rect x="1326" y="172" width="26" height="11" fill="#c2412d"/><rect x="1326" y="160" width="26" height="11" fill="#c2412d"/>
+<path d="M1364 208V128h40v80z" fill="#f4efe6"/><path d="M1354 128h60v9h-60z" fill="#fff"/><path d="M1360 140h48v5h-48z" fill="#23365e"/><path d="M1376 128v-20h14v20z" fill="#c2412d"/>
+<path d="M880 200L948 208H1432L1424 250H914Q892 232 880 200z" fill="#10305f"/><path d="M905 243H1426L1424 250H914z" fill="#b23a2a"/><path d="M884 206L948 213H1431" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.5"/></g>
+<path d="M1470 232H1920V256H1470z" fill="#1a1c38"/><path d="M1470 232H1920" stroke="#f0a04a" stroke-opacity=".7" stroke-width="2"/>
+<rect x="1560" y="220" width="26" height="11" fill="#2b7a78"/><rect x="1560" y="208" width="26" height="11" fill="#d9622b"/><rect x="1560" y="196" width="26" height="11" fill="#8f2d2d"/><rect x="1587" y="220" width="26" height="11" fill="#c2412d"/><rect x="1587" y="208" width="26" height="11" fill="#d9622b"/><rect x="1587" y="196" width="26" height="11" fill="#1f5fa8"/><rect x="1587" y="184" width="26" height="11" fill="#1f5fa8"/><rect x="1614" y="220" width="26" height="11" fill="#1f5fa8"/><rect x="1614" y="208" width="26" height="11" fill="#d9622b"/><rect x="1614" y="196" width="26" height="11" fill="#8f2d2d"/><rect x="1614" y="184" width="26" height="11" fill="#1f5fa8"/><rect x="1641" y="220" width="26" height="11" fill="#8f2d2d"/><rect x="1641" y="208" width="26" height="11" fill="#2b7a78"/><rect x="1641" y="196" width="26" height="11" fill="#2b7a78"/><rect x="1641" y="184" width="26" height="11" fill="#2b7a78"/><rect x="1641" y="172" width="26" height="11" fill="#d9622b"/><rect x="1668" y="220" width="26" height="11" fill="#d9622b"/><rect x="1668" y="208" width="26" height="11" fill="#17497f"/><rect x="1668" y="196" width="26" height="11" fill="#1f5fa8"/><rect x="1695" y="220" width="26" height="11" fill="#d9622b"/><rect x="1695" y="208" width="26" height="11" fill="#8f2d2d"/><rect x="1695" y="196" width="26" height="11" fill="#c2412d"/><rect x="1695" y="184" width="26" height="11" fill="#2b7a78"/><rect x="1722" y="220" width="26" height="11" fill="#1f5fa8"/><rect x="1722" y="208" width="26" height="11" fill="#e08a1e"/><rect x="1722" y="196" width="26" height="11" fill="#d9d4c7"/><rect x="1722" y="184" width="26" height="11" fill="#8f2d2d"/><rect x="1722" y="172" width="26" height="11" fill="#8f2d2d"/><rect x="1749" y="220" width="26" height="11" fill="#e08a1e"/><rect x="1749" y="208" width="26" height="11" fill="#c2412d"/><rect x="1749" y="196" width="26" height="11" fill="#d9622b"/><rect x="1749" y="184" width="26" height="11" fill="#c2412d"/><rect x="1776" y="220" width="26" height="11" fill="#d9622b"/><rect x="1776" y="208" width="26" height="11" fill="#8f2d2d"/><rect x="1776" y="196" width="26" height="11" fill="#1f5fa8"/><rect x="1803" y="220" width="26" height="11" fill="#2b7a78"/><rect x="1803" y="208" width="26" height="11" fill="#d9622b"/><rect x="1803" y="196" width="26" height="11" fill="#8f2d2d"/><rect x="1803" y="184" width="26" height="11" fill="#8f2d2d"/><rect x="1803" y="172" width="26" height="11" fill="#d9622b"/><rect x="1830" y="220" width="26" height="11" fill="#d9622b"/><rect x="1830" y="208" width="26" height="11" fill="#d9622b"/><rect x="1830" y="196" width="26" height="11" fill="#1f5fa8"/><rect x="1830" y="184" width="26" height="11" fill="#2b7a78"/><rect x="1857" y="220" width="26" height="11" fill="#8f2d2d"/><rect x="1857" y="208" width="26" height="11" fill="#1f5fa8"/><rect x="1857" y="196" width="26" height="11" fill="#d9622b"/><rect x="1857" y="184" width="26" height="11" fill="#c2412d"/><rect x="1884" y="220" width="26" height="11" fill="#8f2d2d"/><rect x="1884" y="208" width="26" height="11" fill="#d9622b"/><rect x="1884" y="196" width="26" height="11" fill="#1f5fa8"/>
+<g stroke="#e8902a" color="#e8902a"><use href="#portainer" transform="translate(1520 232) scale(1.12)"/></g><g stroke="#c9461f" color="#c9461f"><use href="#portainer" transform="translate(1790 232) scale(1.12)"/></g>
+<g class="carga"><path d="M1412 106V138M1430 106V138" stroke="#20233f" stroke-width="1.5"/><rect x="1405" y="100" width="32" height="7" fill="#20233f"/><rect x="1406" y="138" width="30" height="13" fill="#1f5fa8"/></g>
+<g class="gaivotas" fill="none" stroke="#1d2450" stroke-width="2" stroke-linecap="round"><path d="M640 92q7-7 12 0q6-7 12 0"/><path d="M684 76q5-6 10 0q5-6 10 0"/><path d="M860 98q5-6 10 0q5-6 10 0"/></g>
+</svg>
+<canvas id="cena3d" class="cena" aria-hidden="true"></canvas>
+<div id="chuva-leve" aria-hidden="true"><i></i><i></i></div>
+<button id="cena-pausa" type="button" hidden></button>
+<div id="clima" class="clima" hidden><span id="clima-texto"></span></div>
+<div class="topo entrada">
+  <h1>Atracações - Porto de Santos</h1>
+  <p>Consulta unificada de navios previstos/atracados nos terminais de Santos.</p>
+  <p id="sync-status-line" class="sync-status-line"><span class="girinho"></span> Carregando última sincronização...</p>
+  <div id="sync-status" class="sync-status" aria-live="polite"></div>
+</div>
+</header>
+
+<div class="painel">
+<div class="toolbar entrada" style="animation-delay: 60ms">
+  <input type="text" id="q" placeholder="Buscar por navio ou viagem...">
+  <select id="terminal">
+    <option value="">Todos os terminais</option>
+    <option value="santos_brasil">Santos Brasil Tecon</option>
+    <option value="dp_world">DP World (Embraport)</option>
+    <option value="btp">BTP</option>
+  </select>
+  <div class="filtro-periodo">
+    <select id="campo-data">
+      <option value="">Filtrar por período...</option>
+      <option value="eta">ETA</option>
+      <option value="etb">ETB</option>
+      <option value="etd">ETD</option>
+      <option value="ata">ATA</option>
+      <option value="atb">ATB</option>
+      <option value="atd">ATD</option>
+      <option value="deadline_carga">Deadline carga</option>
+      <option value="abertura_gate">Abertura gate</option>
+    </select>
+    <span>de</span>
+    <input type="date" id="data-de">
+    <span>até</span>
+    <input type="date" id="data-ate">
+  </div>
+  <button id="btn-buscar">Buscar</button>
+  <button id="btn-sync" class="secondary">Sincronizar agora</button>
+  <button id="btn-exportar" class="secondary">Exportar Excel</button>
+</div>
+
+<div class="toolbar upload-row entrada" style="animation-delay: 120ms">
+  <span class="upload-label">Santos Brasil — Lista de Atracação (.xls):</span>
+  <input type="file" id="upload-excel" accept=".xls,.xlsx,.html,.htm">
+  <button id="btn-upload" class="secondary">Enviar arquivo</button>
+  <span id="upload-status" class="upload-status" aria-live="polite"></span>
+  <span class="upload-label">(deadline e gate já atualizam sozinhos, via API — ver status acima)</span>
+</div>
+</div>
+
+<main class="entrada" style="animation-delay: 180ms">
+  <div class="card">
+    <div class="status-line" id="status-line">Carregando...</div>
+    <div id="table-wrap"></div>
+  </div>
+</main>
+
+<div id="avisos" aria-live="polite"></div>
+
+<script>
+const API_BASE = "";
+
+const els = {
+  q: document.getElementById("q"),
+  terminal: document.getElementById("terminal"),
+  campoData: document.getElementById("campo-data"),
+  dataDe: document.getElementById("data-de"),
+  dataAte: document.getElementById("data-ate"),
+  btnBuscar: document.getElementById("btn-buscar"),
+  btnSync: document.getElementById("btn-sync"),
+  btnExportar: document.getElementById("btn-exportar"),
+  statusLine: document.getElementById("status-line"),
+  syncStatusLine: document.getElementById("sync-status-line"),
+  tableWrap: document.getElementById("table-wrap"),
+  uploadExcel: document.getElementById("upload-excel"),
+  btnUpload: document.getElementById("btn-upload"),
+  uploadStatus: document.getElementById("upload-status"),
+  syncStatus: document.getElementById("sync-status"),
+  avisos: document.getElementById("avisos"),
+};
+
+// Ordem dos cartões de status (o que não estiver aqui vai pro fim).
+const ORDEM_FONTES = ["btp", "dp_world", "santos_brasil", "santos_brasil_gate"];
+
+// Fontes automáticas sincronizam a cada 10–30 min; acima disso, cartão amarelo.
+const ATRASO_MINUTOS = 60;
+
+function escapar(texto) {
+  return String(texto ?? "").replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+
+// Aviso em pílula no pé da tela, some sozinho em 3,5 s (no máximo 3 de cada vez).
+function mostrarAviso(texto, erro = false) {
+  while (els.avisos.children.length >= 3) els.avisos.firstElementChild.remove();
+  const el = document.createElement("div");
+  el.className = `aviso${erro ? " erro" : ""}`;
+  el.setAttribute("role", "status");
+  el.innerHTML = `<span aria-hidden="true">${erro ? "⚠" : "✓"}</span>${escapar(texto)}`;
+  els.avisos.appendChild(el);
+  setTimeout(() => el.classList.add("saindo"), 3200);
+  setTimeout(() => el.remove(), 3500);
+}
+
+function ocupado(botao, sim, texto) {
+  botao.disabled = sim;
+  botao.setAttribute("aria-busy", sim ? "true" : "false");
+  if (texto) botao.textContent = texto;
+}
+
+function tempoRelativo(iso) {
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (isNaN(min)) return "";
+  if (min < 1) return "agora há pouco";
+  if (min < 60) return `há ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `há ${h} h`;
+  const d = Math.floor(h / 24);
+  return `há ${d} dia${d > 1 ? "s" : ""}`;
+}
+
+const TERMINAL_LABELS = {
+  ecoporto: "Ecoporto Santos",
+  santos_brasil: "Santos Brasil Tecon",
+  santos_brasil_gate: "Santos Brasil — Deadline/Gate (API automática)",
+  dp_world: "DP World",
+  btp: "BTP",
+};
+
+function formatDate(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "—";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function renderRows(rows) {
+  if (!rows.length) {
+    els.tableWrap.innerHTML = '<div class="empty">Nenhum resultado encontrado.</div>';
+    return;
+  }
+
+  const cols = [
+    ["rap", "RAP"],
+    ["navio", "Navio"],
+    ["viagem", "Viagem"],
+    ["terminal", "Terminal"],
+    ["eta", "ETA"],
+    ["etb", "ETB"],
+    ["etd", "ETD"],
+    ["ata", "ATA"],
+    ["atb", "ATB"],
+    ["atd", "ATD"],
+    ["deadline_carga", "Deadline carga"],
+    ["previsao_abertura_gate", "Previsão gate"],
+    ["abertura_gate", "Abertura gate"],
+  ];
+
+  const dateFields = new Set(["eta", "etb", "etd", "ata", "atb", "atd", "deadline_carga", "previsao_abertura_gate", "abertura_gate"]);
+
+  const thead = `<thead><tr>${cols.map(([, label]) => `<th>${label}</th>`).join("")}</tr></thead>`;
+  const tbody = `<tbody class="escalonar">${rows.map((row) => {
+    const cells = cols.map(([key]) => {
+      if (key === "terminal") {
+        const label = TERMINAL_LABELS[row.terminal] || row.terminal;
+        return `<td><span class="terminal-badge t-${row.terminal}">${label}</span></td>`;
+      }
+      // Se não tem abertura de gate efetiva, usa a previsão como referência.
+      const value = key === "abertura_gate" ? (row.abertura_gate || row.previsao_abertura_gate) : row[key];
+      const display = dateFields.has(key) ? formatDate(value) : (value || "—");
+      return `<td>${display}</td>`;
+    }).join("");
+    return `<tr>${cells}</tr>`;
+  }).join("")}</tbody>`;
+
+  els.tableWrap.innerHTML = `<table class="entrada">${thead}${tbody}</table>`;
+}
+
+function paramsDoFiltro() {
+  const params = new URLSearchParams();
+  if (els.q.value.trim()) params.set("q", els.q.value.trim());
+  if (els.terminal.value) params.set("terminal", els.terminal.value);
+  if (els.campoData.value && (els.dataDe.value || els.dataAte.value)) {
+    params.set("campo_data", els.campoData.value);
+    if (els.dataDe.value) params.set("data_de", els.dataDe.value);
+    if (els.dataAte.value) params.set("data_ate", els.dataAte.value);
+  }
+  return params;
+}
+
+async function buscar() {
+  els.statusLine.innerHTML = '<span class="girinho"></span> Carregando...';
+  els.tableWrap.innerHTML = `<div class="esqueleto" aria-hidden="true">${"<div></div>".repeat(8)}</div>`;
+
+  const params = paramsDoFiltro();
+
+  try {
+    const resp = await fetch(`${API_BASE}/buscar?${params.toString()}`);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const rows = await resp.json();
+    els.statusLine.textContent = `${rows.length} registro(s) encontrado(s).`;
+    renderRows(rows);
+  } catch (err) {
+    els.statusLine.textContent = "Erro ao consultar a API.";
+    els.tableWrap.innerHTML = `<div class="error">${err.message}</div>`;
+  }
+}
+
+async function carregarStatusSync() {
+  try {
+    const resp = await fetch(`${API_BASE}/status`);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const statuses = await resp.json();
+    if (!statuses.length) {
+      els.syncStatusLine.textContent = "Nenhuma sincronização registrada ainda.";
+      els.syncStatus.innerHTML = "";
+      return;
+    }
+    const posicao = (t) => { const i = ORDEM_FONTES.indexOf(t); return i < 0 ? 99 : i; };
+    statuses.sort((a, b) => posicao(a.terminal) - posicao(b.terminal));
+    els.syncStatusLine.textContent = "Última atualização por terminal:";
+    els.syncStatus.classList.remove("escalonar");
+    els.syncStatus.innerHTML = statuses.map((s) => {
+      const label = TERMINAL_LABELS[s.terminal] || s.terminal;
+      const nome = s.terminal === "santos_brasil" ? `${label} (upload manual)` : label;
+      const minutos = (Date.now() - new Date(s.atualizado_em).getTime()) / 60000;
+      const automatica = s.terminal !== "santos_brasil";
+      const classe = s.erro ? "erro" : (automatica && minutos > ATRASO_MINUTOS ? "atrasada" : "");
+      const info = s.erro
+        ? `Falhou em ${formatDate(s.atualizado_em)} · mantendo ${s.registros} navio(s) da última sincronização boa`
+        : `${formatDate(s.atualizado_em)} (${tempoRelativo(s.atualizado_em)}) · ${s.registros} navio(s)`;
+      return `<div class="fonte t-${escapar(s.terminal)} ${classe}" title="${escapar(s.erro || "")}">
+        <span class="fonte-dot" aria-hidden="true"></span>
+        <div><div class="fonte-nome">${escapar(nome)}</div><div class="fonte-info">${escapar(info)}</div></div>
+      </div>`;
+    }).join("");
+    void els.syncStatus.offsetWidth; // reinicia a animação a cada atualização
+    els.syncStatus.classList.add("escalonar");
+  } catch (err) {
+    els.syncStatusLine.textContent = "Não foi possível carregar o status de sincronização.";
+  }
+}
+
+async function sincronizar() {
+  ocupado(els.btnSync, true, "Sincronizando...");
+  try {
+    const resp = await fetch(`${API_BASE}/sync`, { method: "POST" });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    await resp.json();
+    await buscar();
+    await carregarStatusSync();
+    mostrarAviso("Sincronização concluída");
+  } catch (err) {
+    els.statusLine.textContent = "Erro ao sincronizar.";
+    mostrarAviso("Erro ao sincronizar", true);
+  } finally {
+    ocupado(els.btnSync, false, "Sincronizar agora");
+  }
+}
+
+async function enviarPlanilha() {
+  const fileExcel = els.uploadExcel.files[0];
+  els.uploadStatus.className = "upload-status";
+  if (!fileExcel) {
+    els.uploadStatus.className = "upload-status falha";
+    els.uploadStatus.textContent = "Escolha a Lista de Atracação (.xls).";
+    return;
+  }
+
+  ocupado(els.btnUpload, true, "Enviando...");
+  // O servidor pode estar "dormindo" e levar até ~1 min pra responder.
+  els.uploadStatus.innerHTML =
+    `<span class="girinho"></span> Enviando e processando <b>${escapar(fileExcel.name)}</b>… pode levar até 1 minuto.`;
+
+  const formData = new FormData();
+  formData.append("arquivo_excel", fileExcel);
+
+  try {
+    const resp = await fetch(`${API_BASE}/upload/santos_brasil`, {
+      method: "POST",
+      body: formData,
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+    els.uploadStatus.className = "upload-status ok";
+    els.uploadStatus.textContent = `✓ ${data.registros} navio(s) atualizado(s) (${data.com_gate} com gate).`;
+    els.uploadExcel.value = "";
+    mostrarAviso(`Planilha enviada: ${data.registros} navio(s) da Santos Brasil`);
+    await buscar();
+    await carregarStatusSync();
+  } catch (err) {
+    els.uploadStatus.className = "upload-status falha";
+    els.uploadStatus.textContent = `Erro: ${err.message}`;
+    mostrarAviso("Erro ao enviar a planilha", true);
+  } finally {
+    ocupado(els.btnUpload, false, "Enviar arquivo");
+  }
+}
+
+function exportarExcel() {
+  const params = paramsDoFiltro();
+  window.location.href = `${API_BASE}/exportar?${params.toString()}`;
+}
+
+els.btnBuscar.addEventListener("click", buscar);
+els.btnSync.addEventListener("click", sincronizar);
+els.btnExportar.addEventListener("click", exportarExcel);
+els.q.addEventListener("keydown", (e) => { if (e.key === "Enter") buscar(); });
+els.terminal.addEventListener("change", buscar);
+els.campoData.addEventListener("change", buscar);
+els.dataDe.addEventListener("change", buscar);
+els.dataAte.addEventListener("change", buscar);
+els.btnUpload.addEventListener("click", enviarPlanilha);
+
+buscar();
+carregarStatusSync();
+</script>
+<script type="module">
+// Cena 3D do cabeçalho. Se algo falhar (sem WebGL, sem internet pro three.js),
+// o desenho em SVG que já está no cabeçalho continua aparecendo.
+
+// ---------- Clima atual do Guarujá (rota /clima do próprio site) ----------
+const LAT = -23.99, LON = -46.26;
+const suave = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+// Altura do sol em graus, pra cena acompanhar dia, fim de tarde e noite
+function alturaDoSol(d) {
+  const r = Math.PI / 180, dia = (d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5, dec = -23.44 * Math.cos((2 * Math.PI / 365) * (dia + 10)) * r;
+  const b = (2 * Math.PI * (dia - 81)) / 364, eq = 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b);
+  const h = (((d.getUTCHours() * 60 + d.getUTCMinutes() + eq) / 4 + LON) - 180) * r;
+  return Math.asin(Math.sin(LAT * r) * Math.sin(dec) + Math.cos(LAT * r) * Math.cos(dec) * Math.cos(h)) / r;
+}
+const condicoes = (c, altura = alturaDoSol(new Date())) => ({ altura, ...c });
+async function lerClima() {
+  const r = await fetch(`${API_BASE}/clima`);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+// Chuva leve: gotas numa imagem repetida que só desliza (CSS). Não usa o 3D,
+// então continua caindo sem pesar depois que a cena congela.
+const chuvaLeve = document.getElementById("chuva-leve");
+function prepararChuvaLeve() {
+  [[256, 34, 18, 0.6, 1.1], [420, 40, 38, 0.95, 1.6]].forEach(([lado, gotas, comp, alfa, larg], n) => {
+    const c = document.createElement("canvas"); c.width = c.height = lado; const g = c.getContext("2d"); g.lineCap = "round"; g.lineWidth = larg;
+    for (let i = 0; i < gotas; i++) {
+      const x = Math.random() * lado, y = Math.random() * lado, l = comp * (0.6 + Math.random() * 0.8), a = alfa * (0.5 + Math.random() * 0.5);
+      for (const d of [0, -lado]) { const k = g.createLinearGradient(0, y + d, 0, y + d + l); k.addColorStop(0, "rgba(225,232,245,0)"); k.addColorStop(1, `rgba(225,232,245,${a})`); g.strokeStyle = k; g.beginPath(); g.moveTo(x, y + d); g.lineTo(x, y + d + l); g.stroke(); }
+    }
+    chuvaLeve.children[n].style.backgroundImage = `url(${c.toDataURL()})`;
+  });
+}
+prepararChuvaLeve();
+// Sem a cena 3D (celular), a chuva leve cai sobre o desenho
+const mostrarChuvaLeve = (forca, parada) => {
+  chuvaLeve.style.setProperty("--forca", forca ? 0.45 + 0.55 * forca : 0);
+  chuvaLeve.classList.toggle("ativa", forca > 0); chuvaLeve.classList.toggle("parada", !!parada);
+};
+const DURACAO_3D = 15; // segundos de cena 3D completa antes de congelar
+
+let cenaPronta = null, ultimoClima = { nuvens: 0.45, chuva: 0, nevoa: 0, vento: 12 }; // reserva se a consulta falhar
+async function atualizarClima() {
+  try {
+    ultimoClima = await lerClima();
+    document.getElementById("clima-texto").textContent = ["Guarujá", ultimoClima.temperatura != null && `${Math.round(ultimoClima.temperatura)} °C`, ultimoClima.descricao].filter(Boolean).join(" · ");
+    document.getElementById("clima").title = `Fonte: ${ultimoClima.fonte}`;
+    document.getElementById("clima").hidden = false;
+  } catch (e) { console.warn("Clima indisponível:", e); }
+  if (cenaPronta) cenaPronta.clima(condicoes(ultimoClima));
+  else mostrarChuvaLeve(condicoes(ultimoClima).chuva);
+}
+
+// Paletas da cena: [céu limpo, céu fechado]. Cores em luz linear.
+const PALETAS = {
+  ouro: [
+    { H: [.95, .36, .13], M: [.34, .12, .22], Z: [.035, .095, .25], nE: [.035, .05, .095], nC: [1.1, .38, .16], brilho: [1, .5, .2], disco: [8, 4.6, 1.9], lado: [.38, .48, .8], amb: [.035, .05, .105], solN: [.62, .22, .08], haze: [.075, .075, .16], hazeS: [.55, .19, .07], m1: [.024, .014, .04], m2: [.072, .026, .054], luzSol: [1.35, .39, .11], frente: [.55], expo: [.8], lamp: [1] },
+    { H: [.36, .22, .2], M: [.17, .14, .2], Z: [.07, .09, .15], nE: [.055, .065, .105], nC: [.3, .17, .14], brilho: [.15, .07, .03], disco: [0, 0, 0], lado: [.7, .75, .9], amb: [.05, .055, .085], solN: [.1, .05, .03], haze: [.11, .1, .14], hazeS: [.08, .04, .02], m1: [.03, .028, .045], m2: [.06, .052, .075], luzSol: [.25, .15, .1], frente: [.8], expo: [.9], lamp: [1] }],
+  dia: [
+    { H: [.72, .93, 1.12], M: [.27, .55, 1], Z: [.055, .2, .62], nE: [.6, .68, .78], nC: [1.65, 1.62, 1.55], brilho: [.7, .62, .45], disco: [15, 14, 11.5], lado: [.82, .88, 1], amb: [.34, .48, .66], solN: [.3, .28, .22], haze: [.5, .7, .92], hazeS: [.25, .22, .16], m1: [.045, .1, .085], m2: [.12, .22, .28], luzSol: [3.3, 2.95, 2.4], frente: [1.5], expo: [.62], lamp: [0] },
+    { H: [.6, .65, .7], M: [.44, .49, .55], Z: [.3, .35, .42], nE: [.23, .27, .33], nC: [.72, .75, .79], brilho: [.05, .05, .05], disco: [0, 0, 0], lado: [.9, .92, .95], amb: [.34, .37, .41], solN: [.05, .05, .05], haze: [.45, .49, .54], hazeS: [.03, .03, .03], m1: [.09, .115, .12], m2: [.17, .2, .23], luzSol: [.35, .36, .38], frente: [1.1], expo: [.72], lamp: [.35] }],
+  noite: [
+    { H: [.05, .055, .1], M: [.02, .03, .075], Z: [.006, .011, .035], nE: [.01, .013, .026], nC: [.06, .06, .085], brilho: [.03, .04, .07], disco: [2.6, 2.8, 3.2], lado: [.8, .85, 1], amb: [.012, .018, .04], solN: [.02, .03, .05], haze: [.028, .034, .07], hazeS: [.01, .012, .02], m1: [.007, .009, .018], m2: [.013, .017, .034], luzSol: [.14, .19, .32], frente: [.22], expo: [1.1], lamp: [1.35] },
+    { H: [.06, .05, .058], M: [.03, .03, .045], Z: [.014, .017, .03], nE: [.014, .015, .024], nC: [.05, .042, .048], brilho: [0, 0, 0], disco: [0, 0, 0], lado: [.9, .9, 1], amb: [.02, .022, .036], solN: [0, 0, 0], haze: [.036, .035, .052], hazeS: [0, 0, 0], m1: [.01, .01, .016], m2: [.018, .018, .028], luzSol: [.03, .04, .06], frente: [.22], expo: [1.1], lamp: [1.35] }],
+};
+
+async function iniciarCena3D() {
+  const canvas = document.getElementById("cena3d");
+  if (!canvas || window.innerWidth < 700) return;
+  const T = await import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js");
+  const V = (x, y, z) => new T.Vector3(x, y, z);
+  let semente = 11;
+  const rnd = () => ((semente = (semente * 16807) % 2147483647) - 1) / 2147483646;
+  const entre = (a, b) => a + (b - a) * rnd();
+
+  const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: "low-power" });
+  renderer.setPixelRatio(1);
+  const cena = new T.Scene();
+  const cam = new T.PerspectiveCamera(22, 4, 0.5, 6000);
+  cam.position.set(20, 2.5, 0);
+  const alvo = V(20 - Math.tan(0.07) * 100, 6.3, -100);
+  cam.lookAt(alvo);
+  const SOL = V(-Math.sin(0.47), 0.055, -Math.cos(0.47)).normalize();
+  const tempo = { value: 0 }, P = {}, uni = (n) => (P[n] ||= { value: new T.Color() });
+  const cobertura = { value: 0.55 }, expo = { value: 0.8 }, densidade = { value: 1 }, lampF = { value: 1 }, umido = { value: 1 }, pingos = { value: 1 }, chuvaF = { value: 1 };
+  let vento = 12, chuvaBase = 0, chuvaAgora = 0;
+
+  const RUIDO = `
+    float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+    float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+      return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+    float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+17.;a*=.5;}return s;}`;
+
+  // ---------- Céu: pôr do sol com nuvens de chuva ----------
+  const ceu = new T.Mesh(new T.SphereGeometry(5000, 48, 24), new T.ShaderMaterial({
+    side: T.BackSide, depthWrite: false, uniforms: { sol: { value: SOL }, t: tempo, cob: cobertura, H: uni("H"), M: uni("M"), Z: uni("Z"), nE: uni("nE"), nC: uni("nC"), brilho: uni("brilho"), disco: uni("disco"), lado: uni("lado") },
+    vertexShader: "varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: `varying vec3 d;uniform vec3 sol,H,M,Z,nE,nC,brilho,disco,lado;uniform float t,cob;${RUIDO}
+      void main(){vec3 n=normalize(d);float y=max(n.y,0.),s=max(dot(n,sol),0.);
+        vec3 c=mix(H,M,smoothstep(0.,.10,y));
+        c=mix(c,Z,smoothstep(.055,.19,y));
+        c=mix(c*lado,c,smoothstep(.45,.98,s));
+        vec2 p=n.xz/(y+.09);float f=fbm(p*1.1+vec2(t*.006,0.)),g=fbm(p*2.6-vec2(t*.009,3.));
+        float nu=smoothstep(.74-.60*cob,1.02-.56*cob,f*.72+g*.33);
+        vec3 cn=mix(nE,nC,max(pow(s,14.)*.75*(1.-smoothstep(.0,.2,y)),(1.-nu*.75)*.8*smoothstep(.2,.6,nE.g)+(f-.4)*.9*smoothstep(.1,.3,nE.g)));
+        cn+=nC*.42*pow(1.-abs(nu*2.-1.),2.)*pow(s,5.)*.6;
+        c=mix(c,cn,nu*mix(.86,.97,cob)*smoothstep(.0,.05,y));
+        c+=(brilho*pow(s,60.)*.9+disco*smoothstep(.99968,.99985,s))*(1.-nu*.75);
+        gl_FragColor=vec4(c,1.);}`,
+  }));
+  cena.add(ceu);
+  const pm = new T.PMREMGenerator(renderer);
+  const cenaCeu = new T.Scene(); cenaCeu.add(ceu.clone());
+  let rtAmb = null;
+  cena.environmentIntensity = 0.7;
+
+  // ---------- Texturas procedurais ----------
+  const tela = (w, h, f, cor = true) => {
+    const c = document.createElement("canvas"); c.width = w; c.height = h; f(c.getContext("2d"), w, h);
+    const t = new T.CanvasTexture(c); if (cor) t.colorSpace = T.SRGBColorSpace;
+    t.anisotropy = 8; t.wrapS = t.wrapT = T.RepeatWrapping; return t;
+  };
+  // Chapa corrugada: normal map calculado do perfil da onda
+  const corrugada = tela(512, 64, (g, w, h) => {
+    for (let x = 0; x < w; x++) {
+      const nx = -Math.cos((x / w) * Math.PI * 2 * 26) * 0.75, k = 1 / Math.hypot(nx, 1);
+      g.fillStyle = `rgb(${(nx * k * 0.5 + 0.5) * 255},128,${(k * 0.5 + 0.5) * 255})`; g.fillRect(x, 0, 1, h);
+    }
+  }, false);
+  const chapa = tela(512, 128, (g, w, h) => {
+    g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(60,34,20,${entre(0.03, 0.2)})`; g.fillRect(rnd() * w, rnd() * h * 0.6, entre(1, 4), entre(10, 70)); }
+    g.strokeStyle = "rgba(20,20,24,.65)"; g.lineWidth = 7; g.strokeRect(0, 0, w, h);
+    g.fillStyle = "rgba(255,255,255,.55)"; g.fillRect(400, 18, 66, 9); g.fillRect(420, 34, 46, 7);
+  });
+  const rugosa = tela(256, 128, (g, w, h) => {
+    g.fillStyle = "rgb(0,95,60)"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 160; i++) { const v = entre(50, 190) | 0; g.fillStyle = `rgba(0,${v},60,.35)`; g.fillRect(rnd() * w, rnd() * h, entre(1, 5), entre(12, 80)); }
+  }, false);
+  // Mapa emissivo: janelas acesas
+  const janelas = (nx, ny, chance) => tela(nx * 10, ny * 12, (g, w, h) => {
+    g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if (rnd() < chance) {
+      g.fillStyle = ["#ffcf87", "#ffe3b3", "#ffb45e", "#cfe2ff"][(rnd() * 4) | 0]; g.globalAlpha = entre(0.35, 1);
+      g.fillRect(i * 10 + 3, j * 12 + 3, 5, 6);
+    }
+  });
+
+  // ---------- Construtor de peças: tudo caixa instanciada ----------
+  const cubo = new T.BoxGeometry(1, 1, 1), aux = new T.Object3D();
+  const instanciar = (lista, mat) => {
+    const m = new T.InstancedMesh(cubo, mat, lista.length);
+    lista.forEach((p, i) => {
+      aux.position.copy(p.p); aux.quaternion.copy(p.q || new T.Quaternion()); aux.scale.copy(p.s); aux.updateMatrix();
+      m.setMatrixAt(i, aux.matrix); m.setColorAt(i, new T.Color(p.c || "#fff"));
+    });
+    m.frustumCulled = false; cena.add(m); return m;
+  };
+  const viga = (a, b, e, c, e2 = e) => {
+    const d = b.clone().sub(a);
+    return { p: a.clone().add(b).multiplyScalar(0.5), q: new T.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize()), s: V(e, d.length(), e2), c };
+  };
+
+  const luzes = [], acesos = [], focos = [], serras = [];
+  const lampada = (p, cor, forca) => luzes.push({ p, cor: new T.Color(cor).multiplyScalar(forca) });
+
+  // ---------- Contêineres ----------
+  const CORES = ["#8e1f1a", "#173f7a", "#c2570f", "#1d5a57", "#5c1717", "#a9a49a", "#0f3157", "#b8860f", "#74201c"];
+  const matCont = new T.MeshPhysicalMaterial({ map: chapa, normalMap: corrugada, roughnessMap: rugosa, metalness: 0.25, roughness: 1, clearcoat: 0.5, clearcoatRoughness: 0.25 });
+  const cont = [], cor = () => CORES[(rnd() * CORES.length) | 0];
+  for (let bz = 0; bz < 9; bz++) for (let bx = 0; bx < 7; bx++) {
+    const alt = 2 + ((rnd() * 4) | 0);
+    for (let k = 0; k < alt; k++) cont.push({ p: V(50 + bx * 14, 1.3 + k * 2.6, -78 - bz * 15 - (bx % 2)), s: V(12.2, 2.55, 2.44), c: cor() },
+      { p: V(50 + bx * 14, 1.3 + k * 2.6, -80.7 - bz * 15 - (bx % 2)), s: V(12.2, 2.55, 2.44), c: cor() });
+  }
+  const NZ = -118; // proa do navio
+  for (let bz = 0; bz < 11; bz++) {
+    if (bz === 8) continue;
+    const larg = bz === 0 ? 8 : 11, alt = Math.min(3 + bz, 5);
+    for (let i = 0; i < larg; i++) for (let k = 0; k < alt - (rnd() < 0.3 ? 1 : 0); k++)
+      cont.push({ p: V(-18 + (i - (larg - 1) / 2) * 2.52, 9.6 + k * 2.6, NZ - 26 - bz * 13.4), q: new T.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI / 2), s: V(12.2, 2.55, 2.44), c: cor() });
+  }
+  instanciar(cont, matCont);
+
+  // ---------- Navio: casco por seções ----------
+  {
+    const pos = [], uv = [], idx = [], NS = 40, NL = 8, L = 190;
+    for (let i = 0; i <= NS; i++) for (let j = 0; j <= NL * 2; j++) {
+      const lado = j <= NL ? -1 : 1, a = j <= NL ? 1 - j / NL : (j - NL) / NL, y = -3 + a * 11.2 + (i < 7 ? a * a * (7 - i) * 0.35 : 0);
+      const t = i / NS, w = 15 * Math.pow(Math.min(1, t / (0.26 - a * 0.14)), 0.62);
+      pos.push(-18 + lado * w * (0.72 + 0.28 * Math.min(1, a * 1.8)), y, NZ - t * L + (1 - a) * (i < 9 ? -(9 - i) * 0.6 : 0)); uv.push(t * 12, a);
+    }
+    const n = NL * 2 + 1;
+    for (let i = 0; i < NS; i++) for (let j = 0; j < NL * 2; j++) { const a = i * n + j; idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
+    for (let i = 0; i < NS; i++) { const a = i * n; idx.push(a, a + n - 1, a + n, a + n, a + n - 1, a + 2 * n - 1); }
+    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const pintura = tela(256, 256, (c, w, h) => {
+      c.fillStyle = "#12305c"; c.fillRect(0, 0, w, h); c.fillStyle = "#7c1d17"; c.fillRect(0, h * 0.72, w, h * 0.28); c.fillStyle = "#c9c4b8"; c.fillRect(0, h * 0.7, w, 4);
+      for (let i = 0; i < 70; i++) { c.fillStyle = `rgba(110,52,22,${entre(0.05, 0.28)})`; c.fillRect(rnd() * w, entre(0, h * 0.6), entre(1, 3), entre(15, 80)); }
+    });
+    cena.add(new T.Mesh(g, new T.MeshPhysicalMaterial({ map: pintura, side: T.DoubleSide, metalness: 0.2, roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.3 })));
+    const jan = janelas(22, 10, 0.55);
+    const ponte = new T.Mesh(cubo, new T.MeshStandardMaterial({ color: "#d8d5cc", roughness: 0.45, emissive: "#fff", emissiveMap: jan, emissiveIntensity: 2.2 }));
+    acesos.push([ponte.material, 2.2]);
+    ponte.scale.set(28, 21, 9); ponte.position.set(-18, 18.5, NZ - 26 - 8 * 13.4); cena.add(ponte);
+    lampada(V(-18, 30, NZ - 126), "#ffd9a0", 1.3); lampada(V(-18, 13, NZ - 12), "#ffe2b8", 0.8);
+  }
+
+  // ---------- Portêineres ----------
+  const vigas = [], bulbos = [], carros = [];
+  [[-184, "#c8580f"], [-244, "#c8580f"], [-300, "#a32a17"]].forEach(([z, c]) => {
+    const l = 7, B = 27, H = 39;
+    for (const s of [-1, 1]) {
+      const zz = z + s * l;
+      vigas.push(viga(V(4, 0, zz), V(4, B, zz), 1.3, c), viga(V(24, 0, zz), V(24, B, zz), 1.3, c), viga(V(4, 9, zz), V(24, 9, zz), 1.1, c), viga(V(4, 9, zz), V(24, B, zz), 0.7, c),
+        viga(V(4, B, zz), V(9, H, z + s * 2), 0.9, c), viga(V(24, B, zz), V(9, H, z + s * 2), 0.7, c),
+        viga(V(-38, B, z + s * 2.6), V(36, B, z + s * 2.6), 1, c, 1.6), viga(V(9, H, z + s * 2), V(-36, B + 0.6, z + s * 2.6), 0.3, c), viga(V(9, H, z + s * 2), V(-15, B + 0.6, z + s * 2.6), 0.3, c), viga(V(9, H, z + s * 2), V(34, B + 0.6, z + s * 2.6), 0.3, c));
+    }
+    for (let x = -36; x < 36; x += 4.5) vigas.push(viga(V(x, B, z - 2.6), V(x + 4.5, B, z + 2.6), 0.3, c));
+    for (const x of [4, 24]) vigas.push(viga(V(x, 2, z - l), V(x, 2, z + l), 1.6, c), viga(V(x, B, z - l), V(x, B, z + l), 1.2, c));
+    vigas.push({ p: V(28, B + 3, z), s: V(9, 4, 5), c: "#c9c6bd" }, viga(V(9, H, z - 2), V(9, H, z + 2), 0.9, c));
+    for (const x of [-34, -22, -10, 2, 14, 26]) bulbos.push({ p: V(x, B - 1, z + 3.2), s: V(1.1, 0.4, 0.5) });
+    bulbos.push({ p: V(9, H + 0.8, z), s: V(0.6, 0.6, 0.6), c: "#ff2a1a" });
+    lampada(V(-12, B - 2, z + 3), "#ffe0ad", 1.5);
+    const g = new T.Group();
+    const peca = (x, y, sx, sy, sz, cc) => { const m = new T.Mesh(cubo, cc); m.position.set(0, y, 0); m.position.x = x; m.scale.set(sx, sy, sz); g.add(m); return m; };
+    const esc = new T.MeshStandardMaterial({ color: "#26282e", roughness: 0.5, metalness: 0.6 });
+    peca(0, B - 1.2, 4, 1.4, 5, esc); g.position.z = z; cena.add(g);
+    const cabos = [-1.5, 1.5].map((x) => peca(x, 20, 0.1, 1, 0.1, esc)), garra = peca(0, 12, 2.6, 0.5, 12, esc);
+    const carga = new T.Mesh(cubo, new T.MeshPhysicalMaterial({ color: cor(), normalMap: corrugada, roughness: 0.4, metalness: 0.25, clearcoat: 0.5 }));
+    carga.scale.set(12.2, 2.55, 2.44); carga.rotation.y = Math.PI / 2; g.add(carga);
+    carros.push({ g, cabos, garra, carga, B, f: entre(0, 6) });
+  });
+  // Postes do pátio
+  [-34, -78, -128, -190, -260].forEach((z) => {
+    vigas.push(viga(V(37, 0, z), V(37, 14, z), 0.28, "#5b6068"), viga(V(37, 14, z), V(33.5, 14.3, z), 0.2, "#5b6068"));
+    bulbos.push({ p: V(33.6, 14.15, z), s: V(1.3, 0.18, 0.5) });
+    if (z < -40 && z > -200) lampada(V(33.6, 13.6, z), "#ffbe73", 1.9);
+  });
+  for (let z = -8; z > -300; z -= 13) vigas.push(viga(V(0.9, 0, z), V(0.9, 0.55, z), 0.5, "#22252b"));
+  instanciar(vigas, new T.MeshPhysicalMaterial({ roughness: 0.42, metalness: 0.35, roughnessMap: rugosa, clearcoat: 0.4 }));
+  const matBulbo = new T.MeshBasicMaterial();
+  instanciar(bulbos.map((b) => ({ ...b, c: b.c || "#ffe3b0" })), matBulbo);
+
+  // ---------- Orla de Santos e Serra do Mar ----------
+  const predios = [];
+  for (let i = 0; i < 230; i++) { const h = entre(16, 62) * (rnd() < 0.12 ? 1.35 : 1); predios.push({ p: V(entre(-1500, 420), h / 2 - 2, entre(-1150, -780)), s: V(entre(12, 26), h, entre(12, 20)), c: ["#4a4a5c", "#5c5560", "#3e4458"][(rnd() * 3) | 0] }); }
+  const matPredio = new T.MeshStandardMaterial({ roughness: 0.8, emissive: "#fff", emissiveMap: janelas(9, 22, 0.24) });
+  acesos.push([matPredio, 1.1]); instanciar(predios, matPredio);
+  [[-2300, 210, "#2b2038"], [-3300, 380, "#4c2d42"]].forEach(([z, h, c], k) => {
+    const s = new T.Shape(); s.moveTo(-4500, -20);
+    for (let x = -4500; x <= 3500; x += 40) s.lineTo(x, h * (0.45 + 0.28 * Math.sin(x * 0.0021 + k * 2) + 0.16 * Math.sin(x * 0.0057 + k) + 0.05 * Math.sin(x * 0.019) + 0.02 * Math.sin(x * 0.051)));
+    s.lineTo(3500, -20); const m = new T.Mesh(new T.ShapeGeometry(s), new T.MeshBasicMaterial({ color: c })); m.position.z = z; cena.add(m); serras.push(m.material);
+  });
+
+  // ---------- Iluminação ----------
+  const sol = new T.DirectionalLight("#fff", 1); sol.position.copy(SOL).multiplyScalar(100); cena.add(sol);
+  const frente = new T.DirectionalLight("#a9bde6", 0.55); frente.position.set(30, 40, 60); cena.add(frente);
+  const foco = (x, y, z, c, i, d) => { const l = new T.PointLight(c, i, d, 1.7); l.position.set(x, y, z); cena.add(l); focos.push([l, i]); };
+  foco(28, 11, -27, "#ffc27a", 190, 70); foco(27, 12, -66, "#ffc27a", 150, 90); foco(6, 24, -166, "#ffdca6", 1500, 170); foco(-18, 26, -112, "#ffdca6", 900, 120);
+
+  // ---------- Piso molhado e mar: reflexo planar ----------
+  const rtRef = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType }), matRef = { value: new T.Matrix4() }, texRef = { value: rtRef.texture };
+  const camRef = cam.clone();
+  const molhado = (mat, corpoCor, corpoRef) => {
+    mat.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, { tRef: texRef, mRef: matRef, tt: tempo, umido, pingos });
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 wp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nwp=(modelMatrix*vec4(position,1.)).xyz;");
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 wp;uniform sampler2D tRef;uniform mat4 mRef;uniform float tt,umido,pingos;${RUIDO}
+        vec2 gota(vec2 p,float k){vec2 c=floor(p),f=fract(p)-.5,o=vec2(h21(c+k),h21(c+k+7.))*.5-.25;float fase=fract(tt*1.3+h21(c+k+3.));vec2 d=f-o;float r=length(d);
+          return d/(r+.001)*sin((r-fase*.42)*60.)*smoothstep(.07,0.,abs(r-fase*.42))*(1.-fase);}
+        vec3 borrar(vec2 u,float r){vec3 s=vec3(0.);float w=0.;for(int i=-4;i<=4;i++){float f=float(i),k=exp(-f*f*.12);s+=min(texture2D(tRef,u+vec2(f*r*.12,f*r)).rgb,vec3(6.))*k;w+=k;}return s/w;}`)
+        .replace("#include <color_fragment>", `#include <color_fragment>\n${corpoCor}`)
+        .replace("#include <opaque_fragment>", `vec4 rc=mRef*vec4(wp,1.);vec2 ru=rc.xy/rc.w;vec3 vd=normalize(cameraPosition-wp);float dist=length(cameraPosition-wp);\n${corpoRef}\n#include <opaque_fragment>`);
+    };
+    return mat;
+  };
+  const piso = new T.Mesh(new T.PlaneGeometry(500, 800), molhado(new T.MeshStandardMaterial({ color: "#2b2d32", roughness: 0.55 }), `
+      float gr=fbm(wp.xz*2.2),poca=smoothstep(.40,.60,fbm(wp.xz*vec2(.16,.10)+4.));
+      diffuseColor.rgb*=mix(.55,1.35,gr)*mix(1.,.45,poca*(.35+.65*umido))*mix(3.6,1.,umido);
+      float px=fwidth(wp.x)+.02;
+      float fx=smoothstep(px,0.,abs(wp.x-2.1)-.32)*step(.5,fract((wp.x+wp.z)*.45));
+      float ln=max(smoothstep(px,0.,abs(wp.x-28.5)-.13),smoothstep(px,0.,abs(wp.x-14.)-.11)*step(.45,fract(wp.z*.12)));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.36,.03),max(fx,ln)*(.45+.5*gr)*(1.-poca*.5));
+      float tr=max(smoothstep(px,0.,abs(wp.x-4.)-.12),smoothstep(px,0.,abs(wp.x-24.)-.12));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.02),tr);`, `
+      vec2 go=(gota(wp.xz*1.6,0.)+gota(wp.xz*2.3+5.,9.))*smoothstep(60.,8.,dist)*pingos;
+      vec2 mi=(vec2(vn(wp.xz*7.),vn(wp.xz*7.+31.))-.5)*(1.-poca);
+      ru+=(go*.010*(.35+poca)+mi*.022)*vec2(1.,1.6);
+      float fr=.03+.97*pow(1.-max(vd.y,0.),4.);
+      outgoingLight=mix(outgoingLight,borrar(ru,mix(.020,.0035,poca))*mix(vec3(.82,.84,.9),vec3(1.),poca),clamp(fr*mix(.62*umido,mix(.45,1.05,umido),poca),0.,.95));`));
+  piso.rotation.x = -Math.PI / 2; piso.position.set(250, 0, -380); cena.add(piso);
+  const mar = new T.Mesh(new T.PlaneGeometry(9000, 5000), molhado(new T.MeshStandardMaterial({ color: "#071526", roughness: 0.3 }), "", `
+      vec2 q=wp.xz*vec2(.22,.5);float e=.15,a=fbm(q+vec2(tt*.25,tt*.12)),b=fbm(q*2.7-vec2(tt*.35,0.));
+      vec2 on=vec2(a-.48,b-.48);
+      ru+=on*vec2(.035,.13)*smoothstep(1500.,20.,dist);
+      float fr=.03+.97*pow(1.-clamp(vd.y+abs(on.y)*.10,0.,1.),5.);
+      outgoingLight=mix(outgoingLight,borrar(ru,.006),clamp(fr,0.,.92));`));
+  mar.rotation.x = -Math.PI / 2; mar.position.set(0, -1.6, -2450); cena.add(mar);
+
+  // ---------- Bandeiras: simulação de tecido (Verlet) ----------
+  const FX = 20, FY = 13, n1 = FX + 1, bandeiras = [];
+  function hastear(PX, PZ, PT, LX, LY, desenho) {
+    const haste = new T.Mesh(new T.CylinderGeometry(0.055, 0.09, PT + 0.35, 12), new T.MeshStandardMaterial({ color: "#c9ced6", metalness: 0.9, roughness: 0.25 }));
+    haste.position.set(PX, PT / 2 + 0.17, PZ); cena.add(haste);
+    const geo = new T.PlaneGeometry(LX, LY, FX, FY), at = geo.attributes.position, lig = [], dx = LX / FX, dy = LY / FY;
+    for (let i = 0; i < at.count; i++) at.setXYZ(i, PX + at.getX(i) + LX / 2, PT - LY / 2 + at.getY(i), PZ + 0.02 * Math.sin(i));
+    for (let y = 0; y <= FY; y++) for (let x = 0; x <= FX; x++) {
+      const i = y * n1 + x; if (x < FX) lig.push([i, i + 1, dx]); if (y < FY) lig.push([i, i + n1, dy]);
+      if (x < FX && y < FY) lig.push([i, i + n1 + 1, Math.hypot(dx, dy)], [i + 1, i + n1, Math.hypot(dx, dy)]);
+    }
+    const m = new T.Mesh(geo, new T.MeshPhysicalMaterial({ side: T.DoubleSide, roughness: 0.6, sheen: 0.4, sheenRoughness: 0.5, map: tela(560, 392, desenho) }));
+    m.frustumCulled = false; cena.add(m); bandeiras.push({ geo, at, p: at.array, ant: at.array.slice(), lig, fase: PX * 1.7 });
+  }
+  hastear(26.6, -38, 9.2, 4.9, 3.43, (g, w, h) => {
+    g.fillStyle = "#009739"; g.fillRect(0, 0, w, h); g.fillStyle = "#fedd00"; g.beginPath(); g.moveTo(w / 2, 34); g.lineTo(w - 34, h / 2); g.lineTo(w / 2, h - 34); g.lineTo(34, h / 2); g.fill();
+    g.fillStyle = "#012169"; g.beginPath(); g.arc(w / 2, h / 2, 98, 0, 7); g.fill(); g.save(); g.clip(); g.strokeStyle = "#fff"; g.lineWidth = 16; g.beginPath(); g.arc(w / 2 - 56, h / 2 + 224, 224, 0, 7); g.stroke(); g.restore();
+  });
+  hastear(32.3, -38, 9.2, 4.9, 3.43, (g, w, h) => {
+    g.fillStyle = "#006fff"; g.fillRect(0, 0, w, h); g.translate(w * 0.44, h / 2); g.scale(0.84, 0.84); g.translate(-260, -240); g.fillStyle = "#fff";
+    g.fill(new Path2D("M53 270 L200 155 Q215 143 235 143 Q275 146 277 190 L277 240 L390 155 Q405 143 425 143 Q466 147 467 195 V324 Q467 338 452 338 Q437 338 437 324 V220 Q425 215 417 222 L290 330 Q280 338 262 338 Q245 338 245 322 V220 Q235 215 227 222 L105 328 Q95 338 72 338 Q53 338 53 322 Z"));
+  });
+  function tecido(t) {
+    const d2 = 1 / 3600, base = Math.min(17, 8 + vento * 0.22);
+    for (const { p, ant, lig, fase, at } of bandeiras) {
+      const tt = t + fase, raj = base + 3.5 * Math.sin(tt * 0.7) + 2 * Math.sin(tt * 1.9);
+      for (let i = 0; i < at.count; i++) {
+        if (i % n1 === 0) continue;
+        const k = i * 3, f = Math.sin(p[k] * 1.5 - tt * 5.2 + p[k + 1] * 0.8), ac = [raj, -3.6 + 1.2 * Math.sin(tt * 2.1 + p[k]), f * base * 0.6 + 1.6 * Math.sin(tt * 3.3 + p[k + 1] * 2)];
+        for (let a = 0; a < 3; a++) { const v = (p[k + a] - ant[k + a]) * 0.975; ant[k + a] = p[k + a]; p[k + a] += v + ac[a] * d2; }
+      }
+      for (let it = 0; it < 6; it++) for (const [a, b, c] of lig) {
+        const i = a * 3, j = b * 3, x = p[j] - p[i], y = p[j + 1] - p[i + 1], z = p[j + 2] - p[i + 2], r = Math.sqrt(x * x + y * y + z * z) || 1e-6;
+        const pa = a % n1 === 0, pb = b % n1 === 0, e = (r - c) / r, wa = pa ? 0 : pb ? 1 : 0.5, wb = pb ? 0 : pa ? 1 : 0.5;
+        p[i] += x * e * wa; p[i + 1] += y * e * wa; p[i + 2] += z * e * wa; p[j] -= x * e * wb; p[j + 1] -= y * e * wb; p[j + 2] -= z * e * wb;
+      }
+    }
+  }
+  // Bandeira da Movecta esticada, com o logo legível? (hora boa de congelar)
+  const esticada = () => {
+    const p = bandeiras[1].p, larg = 4.9; let ok = true;
+    for (const y of [3, 6, 9]) for (const x of [7, 14, 18]) {
+      const a = (y * n1) * 3, b = (y * n1 + x) * 3; if (p[b] - p[a] < (x / FX) * larg * 0.93) ok = false;
+    }
+    return ok;
+  };
+  const costurar = () => bandeiras.forEach((b) => { b.at.needsUpdate = true; b.geo.computeVertexNormals(); });
+
+  // ---------- Trabalhador: malha única com esqueleto (SkinnedMesh) ----------
+  const OSSOS = { quadril: [null, 0, 0.96, 0], tronco: ["quadril", 0, 1.12, 0], cabeca: ["tronco", 0, 1.52, 0], bracoE: ["tronco", 0.21, 1.43, 0], anteE: ["bracoE", 0.23, 1.14, 0], bracoD: ["tronco", -0.21, 1.43, 0], anteD: ["bracoD", -0.23, 1.14, 0], coxaE: ["quadril", 0.1, 0.92, 0], canelaE: ["coxaE", 0.1, 0.5, 0], coxaD: ["quadril", -0.1, 0.92, 0], canelaD: ["coxaD", -0.1, 0.5, 0] };
+  const nomes = Object.keys(OSSOS), osso = {};
+  nomes.forEach((n) => { const [pai, x, y, z] = OSSOS[n], b = (osso[n] = new T.Bone()); if (pai) { const q = OSSOS[pai]; b.position.set(x - q[1], y - q[2], z - q[3]); osso[pai].add(b); } else b.position.set(x, y, z); });
+  const pp = [], cc = [], si = [], sw = [], ii = [];
+  const tubo = (aneis) => { // anel: [x,y,z,rx,rz,cor,osso1,osso2,peso2]
+    const S = 14, base = pp.length / 3;
+    aneis.forEach(([x, y, z, rx, rz, c, a, b = a, w = 0]) => { const k = new T.Color(c); for (let s = 0; s < S; s++) { const t = (s / S) * Math.PI * 2; pp.push(x + Math.cos(t) * rx, y, z + Math.sin(t) * rz); cc.push(k.r, k.g, k.b); si.push(nomes.indexOf(a), nomes.indexOf(b), 0, 0); sw.push(1 - w, w, 0, 0); } });
+    for (let r = 0; r < aneis.length - 1; r++) for (let s = 0; s < S; s++) { const a = base + r * S + s, b = base + r * S + ((s + 1) % S); ii.push(a, b, a + S, b, b + S, a + S); }
+  };
+  const AZ = "#1b2a44", LA = "#ff5a0a", FA = "#f2f4d8", PE = "#8a5a3c", BO = "#15161a", CA = "#f4f4f0";
+  tubo([[0, 0.86, 0, 0.02, 0.02, AZ, "quadril"], [0, 0.88, 0, 0.17, 0.12, AZ, "quadril"], [0, 1.0, 0, 0.18, 0.13, AZ, "quadril"], [0, 1.0, 0, 0.2, 0.15, LA, "quadril", "tronco", 0.4], [0, 1.1, 0, 0.19, 0.145, LA, "tronco"], [0, 1.1, 0, 0.196, 0.15, FA, "tronco"], [0, 1.15, 0, 0.198, 0.15, FA, "tronco"], [0, 1.15, 0, 0.195, 0.148, LA, "tronco"], [0, 1.28, 0, 0.215, 0.15, LA, "tronco"], [0, 1.28, 0, 0.219, 0.153, FA, "tronco"], [0, 1.33, 0, 0.221, 0.152, FA, "tronco"], [0, 1.33, 0, 0.218, 0.148, LA, "tronco"], [0, 1.44, 0, 0.2, 0.12, LA, "tronco"], [0, 1.49, 0, 0.08, 0.08, LA, "tronco"], [0, 1.5, 0, 0.055, 0.06, PE, "tronco", "cabeca", 0.5], [0, 1.56, 0, 0.06, 0.07, PE, "cabeca"], [0, 1.62, 0.01, 0.085, 0.1, PE, "cabeca"], [0, 1.69, 0.01, 0.088, 0.105, PE, "cabeca"], [0, 1.69, 0.03, 0.135, 0.175, CA, "cabeca"], [0, 1.705, 0.02, 0.125, 0.15, CA, "cabeca"], [0, 1.77, 0, 0.112, 0.13, CA, "cabeca"], [0, 1.82, 0, 0.07, 0.08, CA, "cabeca"], [0, 1.835, 0, 0.005, 0.005, CA, "cabeca"]]);
+  for (const [l, s] of [["E", 1], ["D", -1]]) {
+    const b = "braco" + l, a = "ante" + l, c = "coxa" + l, k = "canela" + l;
+    tubo([[s * 0.2, 1.47, 0, 0.02, 0.02, LA, "tronco", b, 0.5], [s * 0.215, 1.45, 0, 0.066, 0.07, LA, "tronco", b, 0.6], [s * 0.225, 1.32, 0, 0.06, 0.064, LA, b], [s * 0.225, 1.2, 0, 0.055, 0.058, LA, b, a, 0.15], [s * 0.23, 1.14, 0, 0.052, 0.054, LA, b, a, 0.5], [s * 0.23, 1.08, 0, 0.05, 0.052, LA, b, a, 0.85], [s * 0.235, 0.98, 0, 0.046, 0.048, LA, a], [s * 0.235, 0.96, 0, 0.048, 0.05, FA, a], [s * 0.235, 0.92, 0, 0.044, 0.046, FA, a], [s * 0.235, 0.9, 0, 0.036, 0.045, BO, a], [s * 0.235, 0.8, 0.01, 0.034, 0.046, BO, a], [s * 0.235, 0.77, 0.01, 0.01, 0.01, BO, a]]);
+    tubo([[s * 0.09, 0.98, 0, 0.09, 0.115, AZ, "quadril", c, 0.4], [s * 0.1, 0.85, 0, 0.088, 0.1, AZ, "quadril", c, 0.8], [s * 0.1, 0.68, 0, 0.077, 0.085, AZ, c], [s * 0.1, 0.55, 0, 0.068, 0.073, AZ, c, k, 0.2], [s * 0.1, 0.5, 0, 0.065, 0.07, AZ, c, k, 0.5], [s * 0.1, 0.45, 0, 0.064, 0.068, AZ, c, k, 0.8], [s * 0.1, 0.36, 0, 0.066, 0.07, FA, k], [s * 0.1, 0.32, 0, 0.066, 0.07, FA, k], [s * 0.1, 0.3, 0, 0.062, 0.066, AZ, k], [s * 0.1, 0.2, 0, 0.062, 0.066, BO, k], [s * 0.1, 0.1, 0.02, 0.058, 0.08, BO, k], [s * 0.1, 0.07, 0.06, 0.055, 0.14, BO, k], [s * 0.1, 0.0, 0.06, 0.055, 0.145, BO, k], [s * 0.1, 0.0, 0.06, 0.001, 0.001, BO, k]]);
+  }
+  const gp = new T.BufferGeometry(); gp.setAttribute("position", new T.Float32BufferAttribute(pp, 3)); gp.setAttribute("color", new T.Float32BufferAttribute(cc, 3)); gp.setAttribute("skinIndex", new T.Uint16BufferAttribute(si, 4)); gp.setAttribute("skinWeight", new T.Float32BufferAttribute(sw, 4)); gp.setIndex(ii); gp.computeVertexNormals();
+  const pessoa = new T.SkinnedMesh(gp, new T.MeshPhysicalMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.5, clearcoat: 0.45, clearcoatRoughness: 0.35 }));
+  pessoa.add(osso.quadril); pessoa.bind(new T.Skeleton(nomes.map((n) => osso[n]))); pessoa.frustumCulled = false; cena.add(pessoa);
+  const bastao = new T.Mesh(new T.CylinderGeometry(0.022, 0.03, 0.42, 10), new T.MeshBasicMaterial({ color: new T.Color(7, 1.6, 0.3) })); bastao.position.set(0, -0.42, 0.2); bastao.rotation.x = 1.35; osso.anteD.add(bastao);
+  const luzBastao = new T.PointLight("#ff6a20", 5, 7, 1.8); bastao.add(luzBastao);
+  function andar(t) {
+    const x0 = 21.5, x1 = 27.5, vel = 1.15, T0 = (x1 - x0) / vel, pausa = 3.5, c = t % (2 * (T0 + pausa)), ida = c < T0 + pausa, u = ida ? c : c - T0 - pausa, anda = u < T0;
+    const q = Math.min(1, u / T0), giro = Math.min(1, Math.max(0, (u - T0) / 0.9)), m = Math.min(1, Math.min(u, Math.max(0, T0 - u)) * 3);
+    pessoa.position.set(ida ? x0 + (x1 - x0) * q : x1 - (x1 - x0) * q, 0, -20.5);
+    const de = ida ? Math.PI / 2 : -Math.PI / 2; pessoa.rotation.y = de + (ida ? 1 : 1) * giro * (ida ? -Math.PI : Math.PI);
+    const f = t * 5.4, s = Math.sin(f) * m, ac = anda ? 0 : Math.min(1, (u - T0) * 2) * Math.min(1, (T0 + pausa - u) * 2);
+    osso.coxaE.rotation.x = -0.52 * s; osso.coxaD.rotation.x = 0.52 * s;
+    osso.canelaE.rotation.x = (0.12 + 0.75 * Math.max(0, Math.cos(f))) * m; osso.canelaD.rotation.x = (0.12 + 0.75 * Math.max(0, -Math.cos(f))) * m;
+    osso.bracoE.rotation.x = 0.42 * s; osso.anteE.rotation.x = -0.35; osso.bracoE.rotation.z = 0.08;
+    osso.bracoD.rotation.x = -0.42 * s * (1 - ac); osso.bracoD.rotation.z = -0.08 - ac * (2.2 + 0.35 * Math.sin(t * 5)); osso.anteD.rotation.x = -0.35 * (1 - ac); osso.anteD.rotation.z = -ac * 0.35 * Math.sin(t * 5 - 0.6);
+    osso.quadril.position.y = 0.96 - 0.025 * m + 0.02 * m * Math.abs(Math.cos(f)); osso.tronco.rotation.set(0.05, -0.12 * s, 0.012 * Math.sin(t * 1.6)); osso.cabeca.rotation.set(0.06, 0.25 * Math.sin(t * 0.6), 0);
+  }
+
+  // ---------- Chuva ----------
+  const NG = 5200, bp = new Float32Array(NG * 6), fim = new Float32Array(NG * 2);
+  for (let i = 0; i < NG; i++) { const x = entre(-45, 85), y = entre(0, 16), z = -3 - Math.pow(rnd(), 1.4) * 62; bp.set([x, y, z, x, y, z], i * 6); fim[i * 2 + 1] = 1; }
+  const gc = new T.BufferGeometry(); gc.setAttribute("position", new T.BufferAttribute(bp, 3)); gc.setAttribute("fim", new T.BufferAttribute(fim, 1));
+  const chuva = new T.LineSegments(gc, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: tempo, forca: chuvaF, cinza: uni("amb") },
+    vertexShader: "attribute float fim;uniform float t;varying float a;void main(){vec3 p=position;p.y=mod(p.y-t*(13.+fract(p.x*7.)*4.),16.);p.x+=(16.-p.y)*.10;p+=vec3(-.055,.62,0.)*fim;a=(1.-fim)*smoothstep(-66.,-6.,p.z);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}",
+    fragmentShader: "varying float a;uniform float forca;uniform vec3 cinza;void main(){gl_FragColor=vec4(vec3(.60,.62,.70)+cinza*1.2,(.05+a*.36)*forca);}" }));
+  chuva.frustumCulled = false; cena.add(chuva);
+
+  // ---------- Névoa volumétrica (ray marching) + acabamento ----------
+  const rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4, depthTexture: new T.DepthTexture(4, 4, T.UnsignedIntType) });
+  const NLZ = luzes.length;
+  const pos = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { tC: { value: rt.texture }, tD: { value: rt.depthTexture }, iP: { value: new T.Matrix4() }, iV: { value: new T.Matrix4() }, o: { value: cam.position }, sol: { value: SOL }, t: tempo, res: { value: new T.Vector2() }, lp: { value: luzes.map((l) => l.p) }, lc: { value: luzes.map((l) => l.cor) }, expo, dens: densidade, lampF, amb: uni("amb"), solN: uni("solN"), haze: uni("haze"), hazeS: uni("hazeS") },
+    vertexShader: "varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}",
+    fragmentShader: `varying vec2 v;uniform sampler2D tC,tD;uniform mat4 iP,iV;uniform vec3 o,sol,amb,solN,haze,hazeS;uniform float t,expo,dens,lampF;uniform vec2 res;uniform vec3 lp[${NLZ}];uniform vec3 lc[${NLZ}];${RUIDO}
+      vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+      void main(){vec3 c=texture2D(tC,v).rgb;float z=texture2D(tD,v).r;vec4 q=iP*vec4(v*2.-1.,z*2.-1.,1.);vec3 vp=q.xyz/q.w,w=(iV*vec4(vp,1.)).xyz,rd=normalize(w-o);float D=length(w-o);
+        vec3 gl=vec3(0.);float gj=h21(gl_FragCoord.xy);for(int i=0;i<20;i++){float a=float(i)*2.39996+gj*.9,r=sqrt((float(i)+.5)/20.);vec2 u=v+vec2(cos(a),sin(a))*r*17./res;gl+=min(max(texture2D(tC,u).rgb-2.,0.),1.6)*(1.-r*.85);}c+=gl/20.*1.5;
+        float fim=min(D,420.),tr=1.;vec3 s=vec3(0.);float ph=pow(max(dot(rd,sol),0.),11.);
+        float j=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+        const int N=22;float ant=0.;
+        for(int i=0;i<N;i++){float f=(float(i)+j)/float(N);float d=fim*f*f,ds=d-ant;ant=d;vec3 p=o+rd*d;
+          float n=.55*vn(p.xz*.035+vec2(t*.22,p.y*.12))+.45*vn(p.xz*.10-vec2(t*.3,p.y*.25));
+          float den=(.00028+.0042*exp(-max(p.y,0.)*.16)*smoothstep(.25,.85,n))*(p.x<0.?1.35:1.)*dens;
+          vec3 L=amb+solN*ph;
+          for(int k=0;k<${NLZ};k++){vec3 e=lp[k]-p;L+=lampF*lc[k]*(p.y<lp[k].y?1.:.35)*26./(18.+dot(e,e));}
+          float a=exp(-den*ds);s+=tr*(1.-a)*L;tr*=a;}
+        c=c*tr+s;c=mix(c,haze+hazeS*ph,(1.-exp(-max(D-420.,0.)*.00042*(.55+.45*dens)))*step(D,4950.));
+        c=aces(c*expo);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.08);c=pow(c,vec3(1./2.2));
+        c+=(h21(gl_FragCoord.xy+fract(t))-.5)*.012;gl_FragColor=vec4(c,1.);}` });
+  const cenaPos = new T.Scene(), camPos = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), tri = new T.Mesh(new T.PlaneGeometry(2, 2), pos); tri.frustumCulled = false; cenaPos.add(tri);
+
+  function medir() {
+    const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
+    const e = Math.min(window.devicePixelRatio || 1, 1.25, 2200 / w), W = Math.round(w * e), H = Math.round(h * e);
+    renderer.setSize(W, H, false); rt.setSize(W, H); rtRef.setSize(W >> 1, H >> 1); pos.uniforms.res.value.set(W, H);
+    cam.aspect = w / h; cam.fov = 22 * Math.min(1.3, h / 440); cam.updateProjectionMatrix();
+  }
+  function quadro(t) {
+    tempo.value = t; andar(t);
+    carros.forEach((c) => {
+      const f = (t * 0.045 + c.f) % 1, x = f < 0.5 ? T.MathUtils.smoothstep(f, 0.12, 0.38) : 1 - T.MathUtils.smoothstep(f, 0.62, 0.88), desce = 1 - Math.min(1, Math.min(Math.abs(f - 0), Math.abs(f - 0.5), Math.abs(f - 1)) / 0.11);
+      const y = 23 - desce * (x > 0.5 ? 19 : 3); c.g.position.x = -18 + x * 32; c.garra.position.y = y; c.carga.position.y = y - 1.6; c.carga.visible = f < 0.5;
+      c.cabos.forEach((m) => { m.scale.y = c.B - 1.5 - y; m.position.y = (c.B - 1.5 + y) / 2; });
+    });
+    cam.updateMatrixWorld();
+    camRef.copy(cam); camRef.position.y = -cam.position.y; camRef.lookAt(alvo.x, -alvo.y, alvo.z); camRef.updateMatrixWorld();
+    matRef.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(camRef.projectionMatrix).multiply(camRef.matrixWorldInverse);
+    piso.visible = mar.visible = chuva.visible = false; renderer.setRenderTarget(rtRef); renderer.render(cena, camRef);
+    piso.visible = mar.visible = true; chuva.visible = chuvaF.value > 0; renderer.setRenderTarget(rt); renderer.render(cena, cam);
+    pos.uniforms.iP.value.copy(cam.projectionMatrixInverse); pos.uniforms.iV.value.copy(cam.matrixWorld);
+    renderer.setRenderTarget(null); renderer.render(cenaPos, camPos);
+  }
+
+  // ---------- Aplica clima + hora na cena ----------
+  function clima(c) {
+    const dia = suave(5, 13, c.altura), noite = 1 - suave(-8, -2, c.altura), ouro = Math.max(0, 1 - dia - noite), fech = suave(0.55, 0.95, c.nuvens), v = {};
+    for (const [nome, peso] of [["dia", dia], ["ouro", ouro], ["noite", noite]]) for (const k in PALETAS.dia[0]) {
+      const [a, b] = PALETAS[nome]; v[k] ||= [0, 0, 0]; a[k].forEach((x, i) => { v[k][i] += peso * (x + (b[k][i] - x) * fech); });
+    }
+    for (const k in P) P[k].value.setRGB(...v[k]);
+    // De dia (e com a lua) o astro sobe e vai pra direita, longe do título
+    const alto = Math.max(dia, noite), az = -0.47 + alto * 0.592; SOL.set(Math.sin(az), 0.055 + alto * 0.115, -Math.cos(az)).normalize();
+    sol.position.copy(SOL).multiplyScalar(100); if (dia > 0.5) sol.position.set(-45, 70, 40);
+    const mx = Math.max(...v.luzSol, 0.001); sol.color.setRGB(...v.luzSol.map((x) => x / mx)); sol.intensity = mx; frente.intensity = v.frente[0];
+    expo.value = v.expo[0]; lampF.value = v.lamp[0]; cobertura.value = c.nuvens; vento = c.vento;
+    densidade.value = (0.35 + 0.65 * Math.max(fech * 0.6, c.chuva, ouro * 0.7, noite * 0.5)) * (1 + c.chuva * 0.5 + c.nevoa * 7);
+    chuvaBase = c.chuva && 0.45 + 0.55 * c.chuva; chuvaAgora = c.chuva; pingos.value = chuvaBase; umido.value = c.chuva ? 1 : 0.15 + 0.4 * c.nevoa + 0.35 * Math.max(ouro, noite); gc.setDrawRange(0, 2 * Math.round(NG * c.chuva));
+    acesos.forEach(([m, i]) => { m.emissiveIntensity = i * v.lamp[0]; }); focos.forEach(([l, i]) => { l.intensity = i * v.lamp[0]; });
+    matBulbo.color.setScalar(0.8 + 6.2 * v.lamp[0]); serras[0].color.setRGB(...v.m1); serras[1].color.setRGB(...v.m2);
+    const novo = pm.fromScene(cenaCeu, 0, 1, 6000); cena.environment = novo.texture; if (rtAmb) rtAmb.dispose(); rtAmb = novo;
+  }
+  clima(condicoes(ultimoClima));
+
+  // Bandeira já em movimento no primeiro quadro
+  for (let i = 0; i < 240; i++) tecido(i / 60);
+  costurar();
+  medir(); chuvaF.value = chuvaBase; quadro(8);
+  if (renderer.getContext().isContextLost()) return;
+  canvas.classList.add("pronta");
+
+  // Três modos: "vivo" (3D completo por DURACAO_3D segundos), "leve" (imagem
+  // congelada + chuva em CSS, custo quase zero) e "parado" (tudo parado).
+  const botao = document.getElementById("cena-pausa");
+  let t = 8, ultimo = 0, visivel = true, modo = "vivo", resta = DURACAO_3D, sobra = 0, lentos = 0, rodando = false;
+  const pintar = () => { chuvaF.value = modo === "vivo" ? chuvaBase * Math.min(1, Math.max(0, resta)) : 0; quadro(t); };
+  const mudar = (novo) => {
+    modo = novo; if (novo === "vivo") { resta = DURACAO_3D; ultimo = performance.now(); if (!rodando) { rodando = true; requestAnimationFrame(laco); } }
+    else pintar();
+    mostrarChuvaLeve(novo === "vivo" ? 0 : chuvaAgora, novo === "parado");
+    rotular();
+  };
+  function rotular() {
+    const mexe = modo === "vivo" || (modo === "leve" && chuvaAgora > 0);
+    botao.textContent = mexe ? "❚❚" : "▶"; botao.setAttribute("aria-label", mexe ? "Pausar animação" : "Ver a cena em movimento"); botao.title = botao.getAttribute("aria-label");
+  }
+  botao.hidden = false;
+  botao.addEventListener("click", () => mudar(modo === "vivo" || (modo === "leve" && chuvaAgora > 0) ? "parado" : "vivo"));
+  new IntersectionObserver((e) => { visivel = e[0].isIntersecting; }).observe(canvas);
+  new ResizeObserver(() => { medir(); pintar(); }).observe(canvas);
+  canvas.addEventListener("webglcontextlost", () => { modo = "leve"; canvas.classList.remove("pronta"); botao.hidden = true; mostrarChuvaLeve(chuvaAgora); });
+  function laco(agora) {
+    if (modo !== "vivo") { rodando = false; return; }
+    requestAnimationFrame(laco);
+    if (!visivel || document.hidden) { ultimo = agora; return; }
+    const d = agora - ultimo; if (d < 31) return;
+    ultimo = agora; const dt = Math.min(d, 100) / 1000; t += dt; resta -= dt; sobra = Math.min(sobra + dt, 0.1);
+    // Máquina fraca: se ficar lento, congela antes
+    lentos = d > 110 ? lentos + 1 : 0;
+    if ((resta <= 0 && (esticada() || resta < -6)) || lentos > 25) { mudar("leve"); return; }
+    if (resta < 1) mostrarChuvaLeve(chuvaAgora);
+    while (sobra > 1 / 60) { tecido(t); sobra -= 1 / 60; }
+    costurar(); pintar();
+  }
+  cenaPronta = { quadro, renderer, modo: () => modo, mudar, clima(c) { clima(c); if (modo !== "vivo") mostrarChuvaLeve(chuvaAgora, modo === "parado"); pintar(); rotular(); } };
+  window.__cena = cenaPronta; cenaPronta.clima(condicoes(ultimoClima));
+  mudar(matchMedia("(prefers-reduced-motion: reduce)").matches ? "parado" : "vivo");
+}
+iniciarCena3D().catch((e) => console.warn("Cena 3D indisponível, usando o desenho:", e));
+atualizarClima();
+setInterval(() => { if (!document.hidden) atualizarClima(); }, 15 * 60 * 1000);
+</script>
+</body>
+</html>

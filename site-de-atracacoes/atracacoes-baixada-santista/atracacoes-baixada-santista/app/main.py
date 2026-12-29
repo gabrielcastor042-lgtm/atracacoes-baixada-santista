@@ -15,6 +15,7 @@ from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 from sqlmodel import select
 
+from .clima import clima_atual
 from .database import get_session, init_db
 from .models import Atracacao, SyncStatus
 from .scheduler import start_scheduler
@@ -271,6 +272,15 @@ def status():
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/clima")
+def clima():
+    """Clima atual do Guarujá, pra cena do cabeçalho (ver app/clima.py)."""
+    atual = clima_atual()
+    if atual is None:
+        raise HTTPException(status_code=503, detail="Clima indisponível no momento.")
+    return atual
 
 
 @app.get("/debug/rap")
