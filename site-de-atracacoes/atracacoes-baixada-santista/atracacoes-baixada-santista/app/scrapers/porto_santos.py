@@ -63,6 +63,7 @@ do ar depois ou a viagem role pra fora da janela deles.
 from __future__ import annotations
 
 import re
+import unicodedata
 import warnings
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
@@ -93,7 +94,10 @@ _LOCAL_PARA_TERMINAL = {
 
 def normalizar_navio(nome: str) -> str:
     sem_parenteses = re.sub(r"\([^)]*\)", " ", nome or "")
-    return re.sub(r"\s+", " ", sem_parenteses).strip().upper()
+    # Tira acentos: a Autoridade Portuária escreve "LOG-IN JATOBÁ" e o
+    # terminal "LOG-IN JATOBA" — sem isso o RAP ficava em branco (2026-12-29).
+    sem_acentos = unicodedata.normalize("NFKD", sem_parenteses).encode("ascii", "ignore").decode()
+    return re.sub(r"\s+", " ", sem_acentos).strip().upper()
 
 
 # Formatos já vistos na coluna ETA dessa página (varia se vem com hora,
@@ -274,7 +278,9 @@ def carregar_rap_conhecido(session) -> RapLookup:
     página da Autoridade Portuária."""
     resultado: RapLookup = {}
     for row in session.exec(select(RapConhecido)).all():
-        resultado.setdefault(row.terminal, {}).setdefault(row.navio_normalizado, []).append(
+        # Normaliza de novo: avistamentos antigos foram gravados com acento.
+        navio_norm = normalizar_navio(row.navio_normalizado)
+        resultado.setdefault(row.terminal, {}).setdefault(navio_norm, []).append(
             (row.eta, row.rap)
         )
     return resultado
