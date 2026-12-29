@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Atracações - Porto de Santos</title>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" media="(min-width: 700px)">
 <style>
   :root {
     --bg: #0f3460;
@@ -29,6 +30,12 @@
     background: #0a2447;
   }
   .cena { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* Ao abrir, só o fundo azul; a cena 3D surge por cima. O desenho em SVG
+     é reserva: aparece no celular ou quando o 3D não roda (classe sem-3d). */
+  header { background: linear-gradient(180deg, #0a2447, #17508c); }
+  svg.cena { opacity: 0; transition: opacity 0.8s; }
+  header.sem-3d svg.cena { opacity: 1; }
+  @media (max-width: 699px) { svg.cena { opacity: 1; } }
   #cena3d { opacity: 0; transition: opacity 0.8s; }
   #cena3d.pronta { opacity: 1; }
   /* Cor de cada terminal */
@@ -769,6 +776,12 @@ const mostrarChuvaLeve = (forca, parada) => {
   chuvaLeve.style.setProperty("--forca", forca ? 0.45 + 0.55 * forca : 0);
   chuvaLeve.classList.toggle("ativa", forca > 0); chuvaLeve.classList.toggle("parada", !!parada);
 };
+const topo = document.querySelector("header");
+const semCena = () => window.innerWidth < 700 || topo.classList.contains("sem-3d");
+function usarDesenho() {
+  topo.classList.add("sem-3d");
+  mostrarChuvaLeve(condicoes(ultimoClima).chuva);
+}
 const DURACAO_3D = 15; // segundos de cena 3D completa antes de congelar
 
 let cenaPronta = null, ultimoClima = { nuvens: 0.45, chuva: 0, nevoa: 0, vento: 12 }; // reserva se a consulta falhar
@@ -780,7 +793,7 @@ async function atualizarClima() {
     document.getElementById("clima").hidden = false;
   } catch (e) { console.warn("Clima indisponível:", e); }
   if (cenaPronta) cenaPronta.clima(condicoes(ultimoClima));
-  else mostrarChuvaLeve(condicoes(ultimoClima).chuva);
+  else if (semCena()) mostrarChuvaLeve(condicoes(ultimoClima).chuva);
 }
 
 // Paletas da cena: [céu limpo, céu fechado]. Cores em luz linear.
@@ -798,7 +811,7 @@ const PALETAS = {
 
 async function iniciarCena3D() {
   const canvas = document.getElementById("cena3d");
-  if (!canvas || window.innerWidth < 700) return;
+  if (window.innerWidth < 700) return;
   const T = await import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js");
   const V = (x, y, z) => new T.Vector3(x, y, z);
   let semente = 11;
@@ -1184,13 +1197,15 @@ async function iniciarCena3D() {
     matBulbo.color.setScalar(0.8 + 6.2 * v.lamp[0]); serras[0].color.setRGB(...v.m1); serras[1].color.setRGB(...v.m2);
     const novo = pm.fromScene(cenaCeu, 0, 1, 6000); cena.environment = novo.texture; if (rtAmb) rtAmb.dispose(); rtAmb = novo;
   }
+  // Espera o clima (até 1,5 s) pra já abrir com o tempo certo
+  await Promise.race([primeiroClima, new Promise((r) => setTimeout(r, 1500))]);
   clima(condicoes(ultimoClima));
 
   // Bandeira já em movimento no primeiro quadro
   for (let i = 0; i < 240; i++) tecido(i / 60);
   costurar();
   medir(); chuvaF.value = chuvaBase; quadro(8);
-  if (renderer.getContext().isContextLost()) return;
+  if (renderer.getContext().isContextLost()) throw new Error("WebGL indisponível");
   canvas.classList.add("pronta");
 
   // Três modos: "vivo" (3D completo por DURACAO_3D segundos), "leve" (imagem
@@ -1212,7 +1227,7 @@ async function iniciarCena3D() {
   botao.addEventListener("click", () => mudar(modo === "vivo" || (modo === "leve" && chuvaAgora > 0) ? "parado" : "vivo"));
   new IntersectionObserver((e) => { visivel = e[0].isIntersecting; }).observe(canvas);
   new ResizeObserver(() => { medir(); pintar(); }).observe(canvas);
-  canvas.addEventListener("webglcontextlost", () => { modo = "leve"; canvas.classList.remove("pronta"); botao.hidden = true; mostrarChuvaLeve(chuvaAgora); });
+  canvas.addEventListener("webglcontextlost", () => { modo = "leve"; canvas.classList.remove("pronta"); botao.hidden = true; usarDesenho(); });
   function laco(agora) {
     if (modo !== "vivo") { rodando = false; return; }
     requestAnimationFrame(laco);
@@ -1230,8 +1245,12 @@ async function iniciarCena3D() {
   window.__cena = cenaPronta; cenaPronta.clima(condicoes(ultimoClima));
   mudar(matchMedia("(prefers-reduced-motion: reduce)").matches ? "parado" : "vivo");
 }
-iniciarCena3D().catch((e) => console.warn("Cena 3D indisponível, usando o desenho:", e));
-atualizarClima();
+const primeiroClima = atualizarClima();
+// Se o 3D demorar demais (rede lenta), mostra o desenho enquanto isso
+const demora = setTimeout(usarDesenho, 10000);
+iniciarCena3D()
+  .catch((e) => { console.warn("Cena 3D indisponível, usando o desenho:", e); usarDesenho(); })
+  .finally(() => clearTimeout(demora));
 setInterval(() => { if (!document.hidden) atualizarClima(); }, 15 * 60 * 1000);
 </script>
 </body>
