@@ -234,6 +234,16 @@
     white-space: nowrap;
     border-bottom: 1px solid var(--border);
   }
+  /* Cabeçalho clicável: ordena a coluna */
+  .ordenar { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; border-radius: 4px; }
+  .ordenar:hover, th[aria-sort] .ordenar { color: var(--accent); }
+  .ordenar:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .setas { display: inline-flex; flex-direction: column; gap: 2px; }
+  .setas i { width: 0; height: 0; border: 4px solid transparent; opacity: 0.35; }
+  .setas .sobe { border-top: 0; border-bottom: 5px solid currentColor; }
+  .setas .desce { border-bottom: 0; border-top: 5px solid currentColor; }
+  th[aria-sort="ascending"] .sobe, th[aria-sort="descending"] .desce { opacity: 1; }
+  th[aria-sort="ascending"] .desce, th[aria-sort="descending"] .sobe { opacity: 0.15; }
   tbody td {
     padding: 7px 8px;
     border-bottom: 1px solid var(--border);
@@ -556,7 +566,39 @@ function formatDate(iso) {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-function renderRows(rows) {
+// Ordenação da tabela. O servidor já devolve por ETA crescente.
+const ordem = { coluna: "eta", sentido: 1 };
+let linhasAtuais = [];
+
+// Valor usado pra ordenar: o mesmo que aparece na tela
+function valorDaColuna(row, key) {
+  if (key === "abertura_gate") return row.abertura_gate || row.previsao_abertura_gate;
+  if (key === "terminal") return TERMINAL_LABELS[row.terminal] || row.terminal;
+  if (key === "rap" && row.rap) return row.rap.trim().split(/\s+/).reverse().join(" "); // ano antes do número
+  return row[key];
+}
+
+function ordenar(rows) {
+  const { coluna, sentido } = ordem;
+  return rows.map((row) => [valorDaColuna(row, coluna), row]).sort(([a], [b]) => {
+    if (!a || !b) return (a ? 0 : 1) - (b ? 0 : 1); // vazios sempre no fim
+    return sentido * String(a).localeCompare(String(b), "pt-BR", { numeric: true });
+  }).map(([, row]) => row);
+}
+
+function clicarNaColuna(alvo) {
+  const coluna = alvo.closest("[data-coluna]")?.dataset.coluna;
+  if (!coluna) return;
+  ordem.sentido = ordem.coluna === coluna ? -ordem.sentido : 1;
+  ordem.coluna = coluna;
+  const rolagem = els.tableWrap.scrollLeft;
+  renderRows(linhasAtuais, false);
+  els.tableWrap.scrollLeft = rolagem;
+  els.tableWrap.querySelector(`[data-coluna="${coluna}"]`).focus({ preventScroll: true });
+}
+
+function renderRows(rows, animar = true) {
+  linhasAtuais = rows;
   if (!rows.length) {
     els.tableWrap.innerHTML = '<div class="empty">Nenhum resultado encontrado.</div>';
     return;
@@ -580,8 +622,11 @@ function renderRows(rows) {
 
   const dateFields = new Set(["eta", "etb", "etd", "ata", "atb", "atd", "deadline_carga", "previsao_abertura_gate", "abertura_gate"]);
 
-  const thead = `<thead><tr>${cols.map(([, label]) => `<th>${label}</th>`).join("")}</tr></thead>`;
-  const tbody = `<tbody class="escalonar">${rows.map((row) => {
+  const thead = `<thead><tr>${cols.map(([key, label]) => {
+    const atual = ordem.coluna === key ? ` aria-sort="${ordem.sentido > 0 ? "ascending" : "descending"}"` : "";
+    return `<th${atual}><span class="ordenar" role="button" tabindex="0" data-coluna="${key}" title="Ordenar por ${label}">${label}<span class="setas" aria-hidden="true"><i class="sobe"></i><i class="desce"></i></span></span></th>`;
+  }).join("")}</tr></thead>`;
+  const tbody = `<tbody class="${animar ? "escalonar" : ""}">${ordenar(rows).map((row) => {
     const cells = cols.map(([key]) => {
       if (key === "terminal") {
         const label = TERMINAL_LABELS[row.terminal] || row.terminal;
@@ -595,7 +640,7 @@ function renderRows(rows) {
     return `<tr>${cells}</tr>`;
   }).join("")}</tbody>`;
 
-  els.tableWrap.innerHTML = `<table class="entrada">${thead}${tbody}</table>`;
+  els.tableWrap.innerHTML = `<table class="${animar ? "entrada" : ""}">${thead}${tbody}</table>`;
 }
 
 function paramsDoFiltro() {
@@ -724,6 +769,10 @@ function exportarExcel() {
   window.location.href = `${API_BASE}/exportar?${params.toString()}`;
 }
 
+els.tableWrap.addEventListener("click", (e) => clicarNaColuna(e.target));
+els.tableWrap.addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.closest("[data-coluna]")) { e.preventDefault(); clicarNaColuna(e.target); }
+});
 els.btnBuscar.addEventListener("click", buscar);
 els.btnSync.addEventListener("click", sincronizar);
 els.btnExportar.addEventListener("click", exportarExcel);
